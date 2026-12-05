@@ -1,7 +1,7 @@
 {
   "name": "ragtag",
   "version": "0.1.0",
-  "description": "Ragtag — a terminal-native AI coding agent, written and maintained by AI. Ink-powered home screen.",
+  "description": "Ragtag — a terminal-native AI coding agent, written and maintained by AI.",
   "type": "module",
   "main": "index.js",
   "bin": {
