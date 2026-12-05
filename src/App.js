@@ -15,10 +15,12 @@ import {
 } from './i18n/index.js';
 import Onboarding from './onboarding/Onboarding.js';
 import ModelPanel from './panels/ModelPanel.js';
+import SessionPanel from './panels/SessionPanel.js';
 import SettingsPanel from './panels/SettingsPanel.js';
 import StaticPanel from './panels/StaticPanel.js';
 import { buildHelpSections } from './panels/content.js';
 import { buildSettingsGroups, buildSettingsInfoSections } from './panels/settings.js';
+import { resolveSlashInput } from './commands.js';
 import { streamChat } from './ai/client.js';
 import { fetchProviderModels, mergeModelLists } from './ai/models.js';
 import { isLocalEndpoint } from './ai/providers.js';
@@ -40,15 +42,19 @@ import {
   updateProvider,
 } from './settings/globalConfig.js';
 import {
-  appendHistoryEntry,
-  clearHistory,
+  appendSessionEntry,
+  clearSession,
+  createSession,
+  currentSessionId,
+  deleteSession,
   ensureProject,
-  readHistory,
+  listSessions,
+  readSession,
+  setCurrentSession,
 } from './settings/projectConfig.js';
 import { colors } from './theme.js';
 
 const h = React.createElement;
-const MAX_TOOL_ROUNDS = 12;
 
 function parseTime(value, fallback = Date.now()) {
   const parsed = Date.parse(value);
@@ -123,11 +129,16 @@ export default function App() {
   const [initial] = useState(() => {
     const config = loadGlobalConfig();
     const mode = projectMode(config, process.cwd());
-    const restored = hydrateHistory(readHistory(process.cwd(), { limit: 100 }).entries);
+    const cwd = process.cwd();
+    const sessionId = currentSessionId(cwd);
+    const restored = sessionId
+      ? hydrateHistory(readSession(cwd, sessionId, { limit: 100 }).entries)
+      : [];
 
     return {
       config,
       mode,
+      sessionId,
       conversation: restored,
       screen: mode ? (restored.length > 0 ? 'chat' : 'home') : 'onboarding',
       locale: resolveLocale({ saved: config.language }),
@@ -149,8 +160,13 @@ export default function App() {
 
   const [conversation, setConversation] = useState(initial.conversation);
   const conversationRef = useRef(initial.conversation);
+  const [activeSessionId, setActiveSessionId] = useState(initial.sessionId);
+  const sessionRef = useRef(initial.sessionId);
+  const [sessionList, setSessionList] = useState([]);
+  const [sessionsReturn, setSessionsReturn] = useState('home');
   const [running, setRunning] = useState(false);
   const [scrollFromBottom, setScrollFromBottom] = useState(0);
+  const [suggestRows, setSuggestRows] = useState(0);
   const abortRef = useRef(null);
 
   const [modelsPanel, setModelsPanel] = useState({
@@ -164,7 +180,9 @@ export default function App() {
 
   const t = (key, values) => translate(locale, key, values);
   const provider = activeProvider(globalConfig);
-  const chatViewport = Math.max(3, rows - 10);
+  // The completion list sits under the prompt, so the transcript gives up the
+  // same number of rows while it is open.
+  const chatViewport = Math.max(3, rows - 10 - suggestRows);
 
   const setConversationState = next => {
     const value = typeof next === 'function' ? next(conversationRef.current) : next;
@@ -178,6 +196,100 @@ export default function App() {
     configRef.current = value;
     setGlobalConfig(value);
     return saved;
+  };
+
+  const setActiveSession = id => {
+    sessionRef.current = id ?? null;
+    setActiveSessionId(id ?? null);
+  };
+
+  // Sessions are created lazily so merely opening a project never leaves an
+  // empty conversation behind.
+  const ensureActiveSession = () => {
+    if (sessionRef.current) return sessionRef.current;
+
+    const created = createSession(process.cwd());
+    if (!created.ok) return null;
+
+    setActiveSession(created.id);
+    return created.id;
+  };
+
+  const refreshSessions = () => {
+    const { sessions } = listSessions(process.cwd());
+    setSessionList(sessions);
+    return sessions;
+  };
+
+  const sessionTitleOf = records => {
+    const firstUser = records.find(
+      entry => entry.role === 'user' && typeof entry.content === 'string' && entry.content.trim(),
+    );
+    const title = (firstUser?.content ?? '')
+      .split('\n')
+      .map(line => line.trim())
+      .find(Boolean);
+
+    return title || t('panel.sessions.untitled');
+  };
+
+  const startNewSession = () => {
+    const created = createSession(process.cwd());
+    if (!created.ok) {
+      setNotice(t('notices.sessionCreateFailed'));
+      return;
+    }
+
+    setActiveSession(created.id);
+    setConversationState([]);
+    setScrollFromBottom(0);
+    setNotice(t('notices.newSession'));
+    setScreen('chat');
+    setInputKey(key => key + 1);
+  };
+
+  const openSession = id => {
+    const cwd = process.cwd();
+    const { ok, entries } = readSession(cwd, id, { limit: 100 });
+    if (!ok) {
+      setNotice(t('notices.sessionOpenFailed'));
+      return;
+    }
+
+    const restored = hydrateHistory(entries);
+    setCurrentSession(cwd, id);
+    setActiveSession(id);
+    setConversationState(restored);
+    setScrollFromBottom(0);
+    setScreen('chat');
+    setInputKey(key => key + 1);
+    setNotice(t('notices.sessionOpened', { title: sessionTitleOf(restored) }));
+  };
+
+  const removeSession = id => {
+    const cwd = process.cwd();
+    const result = deleteSession(cwd, id);
+    if (!result.ok) {
+      setNotice(t('notices.sessionDeleteFailed'));
+      return;
+    }
+
+    if (sessionRef.current === id) {
+      setActiveSession(null);
+      setConversationState([]);
+      // The chat view has nothing left to show, so return home on close.
+      setSessionsReturn('home');
+    }
+
+    refreshSessions();
+    setNotice(t('notices.sessionDeleted'));
+  };
+
+  const openSessionsPanel = returnTo => {
+    refreshSessions();
+    setSessionsReturn(returnTo);
+    setNotice(null);
+    setScreen('sessions');
   };
 
   useEffect(() => {
@@ -226,6 +338,16 @@ export default function App() {
     abortRef.current = controller;
 
     const cwd = process.cwd();
+    const sessionId = ensureActiveSession();
+    if (!sessionId) {
+      setRunning(false);
+      abortRef.current = null;
+      setNotice(t('notices.sessionCreateFailed'));
+      return;
+    }
+
+    const persist = record => appendSessionEntry(cwd, sessionId, record);
+
     const permission = projectPermission(configRef.current, cwd);
     const tools = toolsForSession({
       mode: session?.mode,
@@ -246,7 +368,7 @@ export default function App() {
           : tool,
       );
 
-      appendHistoryEntry(cwd, {
+      appendSessionEntry(cwd, sessionId, {
         id: entry.id,
         role: 'assistant',
         content: entry.content ?? '',
@@ -273,7 +395,7 @@ export default function App() {
 
     let working = [...conversationRef.current, userEntry];
     setConversationState(working);
-    appendHistoryEntry(cwd, {
+    persist({
       id: userEntry.id,
       role: 'user',
       content: text,
@@ -282,7 +404,9 @@ export default function App() {
     });
 
     try {
-      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+      // Tool rounds are unbounded on purpose: the agent keeps working until the
+      // model stops calling tools or the user cancels with esc.
+      for (;;) {
         const assistantId = randomUUID();
         const startedAt = Date.now();
         const placeholder = {
@@ -385,12 +509,6 @@ export default function App() {
 
         working = [...working.slice(0, -1), finalEntry];
         setConversationState(working);
-
-        if (round === MAX_TOOL_ROUNDS - 1) {
-          finalEntry = { ...finalEntry, error: t('chat.maxRounds') };
-          working = [...working.slice(0, -1), finalEntry];
-          setConversationState(working);
-        }
 
         persistAssistant(finalEntry);
       }
@@ -697,7 +815,7 @@ export default function App() {
       return;
     }
 
-    const [rawCommand, ...args] = trimmed.split(/\s+/);
+    const [rawCommand, ...args] = resolveSlashInput(trimmed).split(/\s+/);
     const command = rawCommand.toLowerCase();
     setInputKey(key => key + 1);
 
@@ -747,8 +865,21 @@ export default function App() {
       return;
     }
 
+    if (command === '/new') {
+      startNewSession();
+      return;
+    }
+
+    if (command === '/sessions') {
+      openSessionsPanel(screen === 'chat' ? 'chat' : 'home');
+      return;
+    }
+
     if (command === '/clear') {
-      clearHistory(process.cwd());
+      const current = sessionRef.current;
+      if (current) {
+        clearSession(process.cwd(), current);
+      }
       setConversationState([]);
       setNotice(t('notices.cleared'));
       setScreen('home');
@@ -839,6 +970,27 @@ export default function App() {
     });
   }
 
+  if (screen === 'sessions') {
+    return h(SessionPanel, {
+      key: 'sessions',
+      columns,
+      rows,
+      title: t('panel.sessions.title'),
+      subtitle: t('panel.sessions.subtitle'),
+      sessions: sessionList,
+      currentId: activeSessionId,
+      t,
+      onOpen: openSession,
+      onDelete: removeSession,
+      onCreate: startNewSession,
+      onClose: () => {
+        setScreen(sessionsReturn);
+        setSessionsReturn('home');
+        setInputKey(key => key + 1);
+      },
+    });
+  }
+
   if (screen === 'chat') {
     const transcript = buildTranscriptLines(conversation, {
       width: Math.max(20, columns - 4),
@@ -889,6 +1041,8 @@ export default function App() {
         inputKey,
         placeholder: running ? t('chat.runningPlaceholder') : t('chat.placeholder'),
         isDisabled: running,
+        t,
+        onSuggestCountChange: setSuggestRows,
         onSubmit: handleSubmit,
         onChange: () => {
           if (notice) setNotice(null);
@@ -927,6 +1081,13 @@ export default function App() {
     : ready
       ? t('status.ready')
       : t('status.missingKey');
+
+  const firstUserMessage = conversation.find(entry => entry.role === 'user');
+  const currentSessionTitle =
+    (firstUserMessage?.content ?? '')
+      .split('\n')
+      .map(line => line.trim())
+      .find(Boolean) ?? t('home.noSession');
 
   return h(
     Box,
@@ -987,11 +1148,28 @@ export default function App() {
           h(Text, { color: colors.faint }, `  ·  ${modelStatus}`),
         ),
       ),
+      h(
+        Box,
+        null,
+        h(
+          Box,
+          { width: 7, flexShrink: 0 },
+          h(Text, { color: colors.faint }, t('meta.session')),
+        ),
+        h(
+          Text,
+          { color: colors.muted, wrap: 'truncate' },
+          currentSessionTitle,
+          h(Text, { color: colors.faint }, `  ·  ${t('home.sessionHint')}`),
+        ),
+      ),
     ),
     h(Box, { flexGrow: 1 }),
     h(PromptInput, {
       inputKey,
       placeholder: t('placeholder'),
+      t,
+      onSuggestCountChange: setSuggestRows,
       onSubmit: handleSubmit,
       onChange: () => {
         if (notice) setNotice(null);

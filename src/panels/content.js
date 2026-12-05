@@ -29,6 +29,14 @@ export function buildHelpSections(t) {
           value: t('panel.help.commands.chat.description'),
         },
         {
+          label: t('panel.help.commands.new.usage'),
+          value: t('panel.help.commands.new.description'),
+        },
+        {
+          label: t('panel.help.commands.sessions.usage'),
+          value: t('panel.help.commands.sessions.description'),
+        },
+        {
           label: t('panel.help.commands.clear.usage'),
           value: t('panel.help.commands.clear.description'),
         },
@@ -48,6 +56,10 @@ export function buildHelpSections(t) {
         {
           label: t('panel.help.shortcuts.arrows.keys'),
           value: t('panel.help.shortcuts.arrows.description'),
+        },
+        {
+          label: t('panel.help.shortcuts.tab.keys'),
+          value: t('panel.help.shortcuts.tab.description'),
         },
         {
           label: t('panel.help.shortcuts.enter.keys'),

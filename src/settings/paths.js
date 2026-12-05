@@ -50,6 +50,16 @@ export function projectConfigPath(directory = process.cwd()) {
   return join(projectDataDirectory(directory), 'config.json');
 }
 
+/** Legacy single-conversation history file; only read for migration. */
 export function projectHistoryPath(directory = process.cwd()) {
   return join(projectDataDirectory(directory), 'history.jsonl');
+}
+
+/** Directory holding one JSONL file per conversation. */
+export function projectSessionsDirectory(directory = process.cwd()) {
+  return join(projectDataDirectory(directory), 'sessions');
+}
+
+export function projectSessionPath(directory = process.cwd(), id = '') {
+  return join(projectSessionsDirectory(directory), `${id}.jsonl`);
 }

@@ -7,6 +7,11 @@ export default {
     cwd: 'cwd',
     model: 'model',
     mode: 'mode',
+    session: 'session',
+  },
+  home: {
+    noSession: 'New conversation',
+    sessionHint: '/sessions to manage',
   },
   mode: {
     agent: 'Agent mode',
@@ -26,6 +31,11 @@ export default {
     noModel: 'no model selected',
   },
   placeholder: 'Try "explain this codebase"',
+
+  input: {
+    completeHint: 'tab complete · ↑/↓ pick · enter sends as typed',
+    completeHintMore: ({ hint, count }) => `${hint} · ${count} more`,
+  },
 
   footer: {
     help: 'help',
@@ -68,11 +78,19 @@ export default {
         },
         chat: {
           usage: '/chat',
-          description: 'Open the restored conversation for this directory.',
+          description: 'Open the current conversation transcript.',
+        },
+        new: {
+          usage: '/new',
+          description: 'Start a new conversation; the previous one stays in history.',
+        },
+        sessions: {
+          usage: '/sessions',
+          description: 'List this directory\'s sessions to resume, delete, or start one.',
         },
         clear: {
           usage: '/clear',
-          description: 'Clear the conversation and this project\'s history.',
+          description: 'Clear the current conversation messages, keeping the session.',
         },
       },
       shortcuts: {
@@ -86,7 +104,11 @@ export default {
         },
         arrows: {
           keys: '↑ / ↓',
-          description: 'Scroll a panel or move through options.',
+          description: 'Scroll a panel or move through options; picks a completion in the prompt.',
+        },
+        tab: {
+          keys: 'tab',
+          description: 'Complete a slash command or command argument in the prompt.',
         },
         enter: {
           keys: 'enter',
@@ -208,6 +230,17 @@ export default {
       hints: '↑/↓ select · enter use · r refresh · c custom · esc back',
       count: ({ count }) => `${count} models`,
     },
+    sessions: {
+      title: 'Sessions',
+      subtitle: 'Past conversations in this directory. Pick one to resume, or press n for a new one.',
+      empty: 'No saved sessions yet. Press n to start one.',
+      untitled: 'Untitled session',
+      current: 'current',
+      turns: ({ count }) => `${count} messages`,
+      count: ({ count }) => `${count} sessions`,
+      deleteConfirm: 'Press d again to delete',
+      hints: '↑/↓ select · enter resume · d delete · n new · esc close',
+    },
   },
 
   output: {
@@ -248,8 +281,7 @@ export default {
     missingModel: 'Choose a model in /config before sending a message.',
     error: ({ message }) => `Request failed: ${message}`,
     cancelled: 'Generation cancelled.',
-    maxRounds: 'Stopped after reaching the maximum number of tool rounds.',
-    footer: 'esc back · PgUp/PgDn scroll',
+    footer: 'esc back · PgUp/PgDn scroll · /new new · /sessions switch',
     session: ({ provider, model }) => `${provider} · ${model}`,
   },
 
@@ -260,8 +292,14 @@ export default {
       'Language switched for this session, but could not be saved to ~/.ragtag/config.json.',
     unknownLocale: ({ value }) => `Unknown language "${value}". Try /lang en or /lang zh.`,
     unknownCommand: ({ command }) => `Unknown command ${command}. Try /help.`,
-    cleared: 'Conversation history cleared.',
+    cleared: 'Current conversation cleared.',
     noHistory: 'No saved conversation for this directory yet.',
+    newSession: 'Started a new conversation; the previous one is in /sessions.',
+    sessionOpened: ({ title }) => `Resumed conversation: ${title}.`,
+    sessionDeleted: 'Session deleted.',
+    sessionDeleteFailed: 'Could not delete the session.',
+    sessionOpenFailed: 'Could not open the session.',
+    sessionCreateFailed: 'Could not start a new session.',
   },
 
   onboarding: {

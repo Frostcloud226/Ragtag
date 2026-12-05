@@ -7,6 +7,11 @@ export default {
     cwd: '目录',
     model: '模型',
     mode: '模式',
+    session: '会话',
+  },
+  home: {
+    noSession: '新对话',
+    sessionHint: '/sessions 管理会话',
   },
   mode: {
     agent: 'Agent 模式',
@@ -25,7 +30,10 @@ export default {
     missingKey: '未设置 API Key',
     noModel: '未选择模型',
   },
-  placeholder: '试试「解释一下这个代码库」',
+  placeholder: '试试「解释一下这个代码库」',  input: {
+    completeHint: 'tab 补全 · ↑/↓ 选择 · enter 直接发送',
+    completeHintMore: ({ hint, count }) => `${hint} · 还有 ${count} 项`,
+  },
 
   footer: {
     help: '帮助',
@@ -68,11 +76,19 @@ export default {
         },
         chat: {
           usage: '/chat',
-          description: '打开此目录已保存的对话。',
+          description: '打开当前会话的对话记录。',
+        },
+        new: {
+          usage: '/new',
+          description: '开始一个新会话，旧会话会保留在历史中。',
+        },
+        sessions: {
+          usage: '/sessions',
+          description: '查看此目录的会话列表，继续、删除或新建会话。',
         },
         clear: {
           usage: '/clear',
-          description: '清空当前对话和此目录的历史记录。',
+          description: '清空当前会话的消息，会话本身仍保留。',
         },
       },
       shortcuts: {
@@ -86,7 +102,11 @@ export default {
         },
         arrows: {
           keys: '↑ / ↓',
-          description: '滚动面板，或在选项中移动。',
+          description: '滚动面板或选择选项；在输入框中切换命令联想项。',
+        },
+        tab: {
+          keys: 'tab',
+          description: '补全输入框中的 / 命令或命令参数。',
         },
         enter: {
           keys: 'enter',
@@ -204,6 +224,17 @@ export default {
       hints: '↑/↓ 选择 · enter 使用 · r 刷新 · c 自定义 · esc 返回',
       count: ({ count }) => `${count} 个模型`,
     },
+    sessions: {
+      title: '会话',
+      subtitle: '此目录的历史会话。选择一个继续，或按 n 新建。',
+      empty: '还没有历史会话。按 n 新建一个。',
+      untitled: '未命名会话',
+      current: '当前',
+      turns: ({ count }) => `${count} 条消息`,
+      count: ({ count }) => `${count} 个会话`,
+      deleteConfirm: '再按一次 d 确认删除',
+      hints: '↑/↓ 选择 · enter 打开 · d 删除 · n 新建 · esc 关闭',
+    },
   },
 
   output: {
@@ -244,8 +275,7 @@ export default {
     missingModel: '请先在 /config 中选择模型。',
     error: ({ message }) => `请求失败：${message}`,
     cancelled: '已取消生成。',
-    maxRounds: '已达到工具调用轮数上限，生成已停止。',
-    footer: 'esc 返回 · PgUp/PgDn 滚动',
+    footer: 'esc 返回 · PgUp/PgDn 滚动 · /new 新会话 · /sessions 切换',
     session: ({ provider, model }) => `${provider} · ${model}`,
   },
 
@@ -255,8 +285,14 @@ export default {
     languageSaveFailed: '语言已在本会话切换，但无法写入 ~/.ragtag/config.json。',
     unknownLocale: ({ value }) => `不支持的语言「${value}」。可用：/lang en 或 /lang zh。`,
     unknownCommand: ({ command }) => `未知命令 ${command}。试试 /help。`,
-    cleared: '对话历史已清空。',
+    cleared: '当前会话已清空。',
     noHistory: '此目录还没有保存的对话。',
+    newSession: '已开始新会话，旧会话保留在 /sessions 中。',
+    sessionOpened: ({ title }) => `已打开会话：${title}。`,
+    sessionDeleted: '会话已删除。',
+    sessionDeleteFailed: '无法删除会话。',
+    sessionOpenFailed: '无法打开会话。',
+    sessionCreateFailed: '无法创建新会话。',
   },
 
   onboarding: {
