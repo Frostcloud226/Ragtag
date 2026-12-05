@@ -14,6 +14,7 @@ export default function StaticPanel({
   sections,
   footer,
   labelWidth = 16,
+  notice = null,
   onClose,
 }) {
   const lines = panelLines(sections);
@@ -67,5 +68,6 @@ export default function StaticPanel({
     labelWidth,
     offset: current,
     selectedId: null,
+    notice,
   });
 }

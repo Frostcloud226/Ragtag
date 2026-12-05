@@ -22,6 +22,7 @@ export default function SettingsPanel({
   infoSections,
   savedText,
   saveFailedText,
+  notice = null,
   onChange,
   onClose,
 }) {
@@ -237,5 +238,6 @@ export default function SettingsPanel({
     offset,
     selectedId,
     status: panelStatus,
+    notice,
   });
 }

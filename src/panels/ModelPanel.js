@@ -20,6 +20,7 @@ export default function ModelPanel({
   error,
   savedText,
   status,
+  notice = null,
   t,
   onSelect,
   onRefresh,
@@ -214,5 +215,6 @@ export default function ModelPanel({
           text: status.kind === 'error' ? t('panel.config.status.saveFailed') : savedText,
         }
       : null,
+    notice,
   });
 }

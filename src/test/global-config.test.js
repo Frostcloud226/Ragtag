@@ -16,6 +16,10 @@ import {
   setOutputFormat,
   setProjectMode,
   setProjectPermission,
+  setWebSearchApiKey,
+  setWebSearchBaseUrl,
+  setWebSearchMaxResults,
+  setWebSearchProvider,
   updateProvider,
 } from '../settings/globalConfig.js';
 import { canonicalDirectory, globalConfigPath } from '../settings/paths.js';
@@ -144,7 +148,10 @@ test('global config ships with OpenAI, Anthropic and regional provider presets',
 
   const byId = id => config.providers.find(provider => provider.id === id);
   assert.equal(byId('deepseek').baseUrl, 'https://api.deepseek.com');
-  assert.equal(byId('deepseek').models[0].id, 'deepseek-chat');
+  assert.deepEqual(
+    byId('deepseek').models.map(model => model.id),
+    ['deepseek-flash', 'deepseek-v4-pro'],
+  );
   assert.equal(byId('kimi').baseUrl, 'https://api.moonshot.cn/v1');
   assert.equal(byId('kimi-anthropic').format, 'anthropic');
   assert.equal(byId('doubao').baseUrl, 'https://ark.cn-beijing.volces.com/api/v3');
@@ -264,6 +271,54 @@ test('agent projects default to workspace permission and can be changed', t => {
 
   const loaded = loadGlobalConfig({ env: fixture.env });
   assert.equal(projectPermission(loaded, fixture.project), 'full');
+});
+
+test('web search settings persist with per-provider keys and base URLs', t => {
+  const fixture = createFixture(t);
+  let config = emptyGlobalConfig();
+
+  assert.equal(config.webSearch.provider, 'off');
+  assert.equal(config.webSearch.maxResults, 5);
+
+  config = setWebSearchProvider(config, 'tavily');
+  config = setWebSearchApiKey(config, 'tavily', '  tvly-test  ');
+  config = setWebSearchBaseUrl(config, 'tavily', 'https://search.example/v1/');
+  config = setWebSearchMaxResults(config, 8);
+
+  const saved = saveGlobalConfig(config, { env: fixture.env });
+  assert.equal(saved.ok, true);
+
+  const loaded = loadGlobalConfig({ env: fixture.env });
+  assert.equal(loaded.webSearch.provider, 'tavily');
+  assert.equal(loaded.webSearch.maxResults, 8);
+  assert.equal(loaded.webSearch.apiKeys.tavily, 'tvly-test');
+  assert.equal(loaded.webSearch.apiKeys.brave, '');
+  assert.equal(loaded.webSearch.baseUrls.tavily, 'https://search.example/v1');
+});
+
+test('invalid web search settings fall back to safe defaults', t => {
+  const fixture = createFixture(t);
+  mkdirSync(join(fixture.root, 'home'), { recursive: true });
+  writeFileSync(
+    fixture.configFile,
+    JSON.stringify({
+      version: 2,
+      webSearch: {
+        provider: 'unknown',
+        maxResults: 99,
+        apiKeys: { tavily: 'key', unknown: 'nope' },
+        baseUrls: { tavily: 'file:///etc/passwd', searxng: 'https://searx.example/' },
+      },
+    }),
+  );
+
+  const loaded = loadGlobalConfig({ env: fixture.env });
+  assert.equal(loaded.webSearch.provider, 'off');
+  assert.equal(loaded.webSearch.maxResults, 10);
+  assert.equal(loaded.webSearch.apiKeys.tavily, 'key');
+  assert.equal(loaded.webSearch.apiKeys.unknown, undefined);
+  assert.equal(loaded.webSearch.baseUrls.tavily, '');
+  assert.equal(loaded.webSearch.baseUrls.searxng, 'https://searx.example');
 });
 
 test('permissions are validated on load and unknown values fall back to workspace', t => {

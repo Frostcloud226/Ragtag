@@ -22,6 +22,7 @@ export default function SessionPanel({
   sessions,
   currentId,
   t,
+  notice = null,
   onOpen,
   onDelete,
   onCreate,
@@ -152,5 +153,6 @@ export default function SessionPanel({
     labelWidth: 28,
     offset: current,
     selectedId,
+    notice,
   });
 }

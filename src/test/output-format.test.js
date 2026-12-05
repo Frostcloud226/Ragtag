@@ -76,6 +76,19 @@ test('tool titles and summaries match the compact output style', () => {
     ),
     '+24 lines -0 lines',
   );
+
+  const searchTool = {
+    name: 'web_search',
+    status: 'done',
+    arguments: { query: 'latest node release' },
+    result: {
+      ok: true,
+      output: '1. Example\n   https://example.com',
+      meta: { kind: 'search', count: 3 },
+    },
+  };
+  assert.equal(toolTitle(searchTool, t), 'Web search (latest node release)');
+  assert.equal(toolSummary(searchTool, t), '3 results');
 });
 
 test('file change summaries color additions green and deletions red', () => {

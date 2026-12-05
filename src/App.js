@@ -24,6 +24,7 @@ import { resolveSlashInput } from './commands.js';
 import { streamChat } from './ai/client.js';
 import { fetchProviderModels, mergeModelLists } from './ai/models.js';
 import { isLocalEndpoint } from './ai/providers.js';
+import { isWebSearchReady } from './ai/search.js';
 import { buildSystemPrompt } from './ai/systemPrompt.js';
 import { executeTool, toolsForSession } from './ai/tools.js';
 import { buildTranscriptLines } from './output/format.js';
@@ -39,15 +40,20 @@ import {
   setOutputFormat,
   setProjectMode,
   setProjectPermission,
+  setWebSearchApiKey,
+  setWebSearchBaseUrl,
+  setWebSearchMaxResults,
+  setWebSearchProvider,
   updateProvider,
+  webSearchProviderMeta,
 } from './settings/globalConfig.js';
 import {
   appendSessionEntry,
   clearSession,
   createSession,
-  currentSessionId,
   deleteSession,
   ensureProject,
+  hasSession,
   listSessions,
   readSession,
   setCurrentSession,
@@ -122,7 +128,7 @@ function hydrateHistory(records) {
   });
 }
 
-export default function App() {
+export default function App({ resumeSessionId = null }) {
   const { columns, rows } = useWindowSize();
   const { exit } = useApp();
 
@@ -130,7 +136,9 @@ export default function App() {
     const config = loadGlobalConfig();
     const mode = projectMode(config, process.cwd());
     const cwd = process.cwd();
-    const sessionId = currentSessionId(cwd);
+    // A normal start always begins a fresh session; only an explicit
+    // `--resume <id>` brings back an earlier conversation.
+    const sessionId = hasSession(cwd, resumeSessionId) ? resumeSessionId : null;
     const restored = sessionId
       ? hydrateHistory(readSession(cwd, sessionId, { limit: 100 }).entries)
       : [];
@@ -139,8 +147,10 @@ export default function App() {
       config,
       mode,
       sessionId,
+      resumed: Boolean(sessionId),
+      resumeMissing: Boolean(resumeSessionId) && !sessionId,
       conversation: restored,
-      screen: mode ? (restored.length > 0 ? 'chat' : 'home') : 'onboarding',
+      screen: mode ? (sessionId ? 'chat' : 'home') : 'onboarding',
       locale: resolveLocale({ saved: config.language }),
     };
   });
@@ -156,6 +166,7 @@ export default function App() {
   const [settingsFocus, setSettingsFocus] = useState(null);
   const [locale, setLocale] = useState(initial.locale);
   const [notice, setNotice] = useState(null);
+  const [exitPrompt, setExitPrompt] = useState(null);
   const [inputKey, setInputKey] = useState(0);
 
   const [conversation, setConversation] = useState(initial.conversation);
@@ -168,6 +179,9 @@ export default function App() {
   const [scrollFromBottom, setScrollFromBottom] = useState(0);
   const [suggestRows, setSuggestRows] = useState(0);
   const abortRef = useRef(null);
+  // Exit is armed by the first ctrl+c / ctrl+d press and confirmed by a second
+  // press of the same key, so a stray keypress never drops the session summary.
+  const exitArmRef = useRef({ key: null, message: null, timer: null });
 
   const [modelsPanel, setModelsPanel] = useState({
     models: [],
@@ -231,6 +245,51 @@ export default function App() {
       .find(Boolean);
 
     return title || t('panel.sessions.untitled');
+  };
+
+  // Tell the user which session they are leaving behind so it can be resumed
+  // later with `ragtag --resume <id>` or from the /sessions panel.
+  const exitMessage = () => {
+    const id = sessionRef.current;
+    if (!id) return null;
+
+    const untitled = t('panel.sessions.untitled');
+    const stored = listSessions(process.cwd()).sessions.find(entry => entry.id === id);
+    const fromConversation = sessionTitleOf(conversationRef.current);
+    const title = fromConversation !== untitled ? fromConversation : stored?.title || untitled;
+
+    return [t('exit.session', { title, id }), t('exit.resume', { id })].join('\n');
+  };
+
+  const disarmExit = () => {
+    clearTimeout(exitArmRef.current.timer);
+    exitArmRef.current = { key: null, message: null, timer: null };
+  };
+
+  const quit = () => {
+    disarmExit();
+    exit({ message: exitMessage() });
+  };
+
+  // Both ctrl+c and ctrl+d exit, but only after the same key is pressed twice.
+  // The first press explains what will happen and disarms after a short pause.
+  const requestExit = keyName => {
+    if (exitArmRef.current.key === keyName) {
+      quit();
+      return;
+    }
+
+    disarmExit();
+    const message = t('exit.confirm', { key: keyName });
+    setExitPrompt(message);
+    exitArmRef.current = {
+      key: keyName,
+      message,
+      timer: setTimeout(() => {
+        exitArmRef.current = { key: null, message: null, timer: null };
+        setExitPrompt(null);
+      }, 3000),
+    };
   };
 
   const startNewSession = () => {
@@ -298,7 +357,17 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => {
+    if (initial.resumed) {
+      setCurrentSession(process.cwd(), initial.sessionId);
+    } else if (initial.resumeMissing) {
+      setNotice(t('notices.sessionResumeMissing', { id: resumeSessionId }));
+    }
+  }, []);
+
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  useEffect(() => () => clearTimeout(exitArmRef.current.timer), []);
 
   const patchEntry = (id, updater) => {
     setConversationState(previous =>
@@ -349,16 +418,20 @@ export default function App() {
     const persist = record => appendSessionEntry(cwd, sessionId, record);
 
     const permission = projectPermission(configRef.current, cwd);
+    const search = configRef.current.webSearch;
+    const searchEnabled = isWebSearchReady(search);
     const tools = toolsForSession({
       mode: session?.mode,
       trusted: session?.trusted ?? false,
       permission,
+      searchEnabled,
     });
     const system = buildSystemPrompt({
       mode: session?.mode ?? 'chat',
       trusted: session?.trusted ?? false,
       permission,
       directory: cwd,
+      searchEnabled,
     });
 
     const persistAssistant = entry => {
@@ -405,7 +478,7 @@ export default function App() {
 
     try {
       // Tool rounds are unbounded on purpose: the agent keeps working until the
-      // model stops calling tools or the user cancels with esc.
+      // model stops calling tools or the user cancels with ctrl+c.
       for (;;) {
         const assistantId = randomUUID();
         const startedAt = Date.now();
@@ -489,6 +562,7 @@ export default function App() {
           const execution = await executeTool(call.name, call.arguments, {
             cwd,
             permission,
+            search: configRef.current.webSearch,
             signal: controller.signal,
           });
           const updated = {
@@ -619,13 +693,10 @@ export default function App() {
     setInputKey(key => key + 1);
   };
 
+  // esc is reserved for closing panels and dialogs; the home and chat screens
+  // only scroll in response to the paging keys.
   useInput(
     (input, key) => {
-      if (screen === 'home' && key.escape) {
-        exit();
-        return;
-      }
-
       if (screen !== 'chat') return;
 
       if (key.pageUp) {
@@ -635,18 +706,24 @@ export default function App() {
 
       if (key.pageDown) {
         setScrollFromBottom(value => Math.max(0, value - Math.max(1, chatViewport - 1)));
-        return;
-      }
-
-      if (key.escape) {
-        if (running) {
-          abortRef.current?.abort();
-        } else {
-          setScreen('home');
-        }
       }
     },
-    { isActive: screen === 'home' || screen === 'chat' },
+    { isActive: screen === 'chat' },
+  );
+
+  // Ink's own ctrl+c handler is disabled in index.js, so both exit keys are
+  // handled here: ctrl+c also cancels an in-flight generation.
+  useInput(
+    (input, key) => {
+      if (!key.ctrl || (input !== 'c' && input !== 'd')) return;
+
+      if (input === 'c' && running) {
+        abortRef.current?.abort();
+      }
+
+      requestExit(input);
+    },
+    { isActive: true },
   );
 
   const completeOnboarding = decision => {
@@ -778,6 +855,43 @@ export default function App() {
       return { ok: saved.ok };
     }
 
+    if (id === 'webSearchProvider') {
+      const saved = commitConfig(setWebSearchProvider(configRef.current, value));
+      return { ok: saved.ok };
+    }
+
+    if (id === 'webSearchApiKey') {
+      const meta = webSearchProviderMeta(configRef.current.webSearch.provider);
+      if (!meta || meta.keyless || !value) return { ok: true };
+      const saved = commitConfig(
+        setWebSearchApiKey(configRef.current, meta.id, value),
+      );
+      return { ok: saved.ok };
+    }
+
+    if (id === 'clearWebSearchKey') {
+      const meta = webSearchProviderMeta(configRef.current.webSearch.provider);
+      if (!meta) return { ok: false };
+      const saved = commitConfig(setWebSearchApiKey(configRef.current, meta.id, ''));
+      return { ok: saved.ok };
+    }
+
+    if (id === 'webSearchBaseUrl') {
+      const meta = webSearchProviderMeta(configRef.current.webSearch.provider);
+      if (!meta) return { ok: false };
+      const saved = commitConfig(
+        setWebSearchBaseUrl(configRef.current, meta.id, value ?? ''),
+      );
+      return { ok: saved.ok };
+    }
+
+    if (id === 'webSearchMaxResults') {
+      const saved = commitConfig(
+        setWebSearchMaxResults(configRef.current, Number(value)),
+      );
+      return { ok: saved.ok };
+    }
+
     if (id === 'addProvider') {
       const saved = commitConfig(addProvider(configRef.current));
       return { ok: saved.ok };
@@ -895,13 +1009,14 @@ export default function App() {
       rows,
       t,
       directory: prettyCwd(),
+      notice: exitPrompt,
       onComplete: completeOnboarding,
       onCancel: () => {
+        // esc still walks back through the onboarding steps and closes it when
+        // there is a screen to return to; exiting itself needs ctrl+c/ctrl+d.
         if (session) {
           setScreen(onboardingReturn);
           setOnboardingReturn('home');
-        } else {
-          exit();
         }
       },
     });
@@ -917,6 +1032,7 @@ export default function App() {
       sections: buildHelpSections(t),
       footer: t('panel.scrollHint'),
       labelWidth: 18,
+      notice: exitPrompt,
       onClose: closePanel,
     });
   }
@@ -930,6 +1046,7 @@ export default function App() {
       footer: t('panel.config.hints'),
       initialSelectedId: settingsFocus,
       labelWidth: 18,
+      notice: exitPrompt,
       groups: buildSettingsGroups({
         t,
         locale,
@@ -938,6 +1055,7 @@ export default function App() {
         providers: globalConfig.providers,
         outputFormat: globalConfig.outputFormat,
         permission: projectPermission(globalConfig, process.cwd()),
+        webSearch: globalConfig.webSearch,
       }),
       infoSections: buildSettingsInfoSections({ t }),
       savedText: t('panel.config.status.saved'),
@@ -961,6 +1079,7 @@ export default function App() {
       status: modelsPanel.status,
       savedText: t('panel.config.status.saved'),
       t,
+      notice: exitPrompt,
       onSelect: selectModel,
       onRefresh: () => provider && refreshModels(provider.id),
       onClose: () => {
@@ -980,6 +1099,7 @@ export default function App() {
       sessions: sessionList,
       currentId: activeSessionId,
       t,
+      notice: exitPrompt,
       onOpen: openSession,
       onDelete: removeSession,
       onCreate: startNewSession,
@@ -1008,6 +1128,7 @@ export default function App() {
       : '';
     const modeLabel = t(`panel.config.values.${globalConfig.outputFormat}`);
     const thinkingLabel = t(`panel.config.values.${provider?.thinking ?? 'off'}`);
+    const chatStatus = exitPrompt ?? notice;
 
     return h(
       Box,
@@ -1056,8 +1177,8 @@ export default function App() {
           { width: 0, flexGrow: 1, minWidth: 0 },
           h(
             Text,
-            { color: notice ? colors.notice : colors.faint, wrap: 'truncate' },
-            notice ?? t('chat.footer'),
+            { color: chatStatus ? colors.notice : colors.faint, wrap: 'truncate' },
+            chatStatus ?? t('chat.footer'),
           ),
         ),
         transcript.length > chatViewport
@@ -1073,6 +1194,7 @@ export default function App() {
 
   const isAgentMode = session?.mode === 'agent';
   const permission = projectPermission(globalConfig, process.cwd());
+  const webSearchReady = isWebSearchReady(globalConfig.webSearch);
   const ready = Boolean(
     provider?.model && (provider.apiKey || isLocalEndpoint(provider.baseUrl)),
   );
@@ -1088,6 +1210,7 @@ export default function App() {
       .split('\n')
       .map(line => line.trim())
       .find(Boolean) ?? t('home.noSession');
+  const homeStatus = exitPrompt ?? notice;
 
   return h(
     Box,
@@ -1117,7 +1240,13 @@ export default function App() {
           h(
             Text,
             { color: colors.faint },
-            `  ·  ${isAgentMode ? t(`permission.${permission}`) : t('mode.searchOnly')}`,
+            `  ·  ${
+              isAgentMode
+                ? t(`permission.${permission}`)
+                : webSearchReady
+                  ? t('mode.searchOnly')
+                  : t('mode.searchOff')
+            }`,
           ),
         ),
       ),
@@ -1175,12 +1304,12 @@ export default function App() {
         if (notice) setNotice(null);
       },
     }),
-    notice
+    homeStatus
       ? h(
           Box,
           { paddingLeft: 1 },
           h(Text, { color: colors.notice }, '⏺ '),
-          h(Text, { color: colors.muted }, notice),
+          h(Text, { color: colors.muted }, homeStatus),
         )
       : null,
     h(Footer, { columns, t }),

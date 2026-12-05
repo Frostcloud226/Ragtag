@@ -6,12 +6,16 @@ export function buildSystemPrompt({
   trusted,
   permission = PERMISSIONS.WORKSPACE,
   directory = process.cwd(),
+  searchEnabled = false,
 }) {
   let toolPolicy;
 
   if (mode !== 'agent' || !trusted) {
     toolPolicy = [
       'This session is chat-only: file and shell tools are unavailable.',
+      searchEnabled
+        ? 'You can use web_search to look up current information. Cite the source URLs in your answer.'
+        : 'Web search is not configured, so do not claim to have searched the web.',
       'Answer from the conversation and your own knowledge, and say when you cannot inspect the workspace.',
     ];
   } else if (permission === PERMISSIONS.READ_ONLY) {
@@ -35,9 +39,19 @@ export function buildSystemPrompt({
     ];
   }
 
+  if (mode === 'agent' && trusted) {
+    toolPolicy = [
+      ...toolPolicy,
+      searchEnabled
+        ? 'Web search is available through web_search. Use it when the answer depends on current or external information, and cite the source URLs.'
+        : 'Web search is not configured, so do not claim to have searched the web.',
+    ];
+  }
+
   return [
     'You are Ragtag, a terminal-native coding agent.',
     `Working directory: ${prettyCwd(directory)}`,
+    `Current date (UTC): ${new Date().toISOString().slice(0, 10)}`,
     ...toolPolicy,
     'Keep answers concise and concrete. Use short paragraphs, bullet lists and fenced code blocks when helpful.',
     "Reply in the same language as the user's most recent message.",

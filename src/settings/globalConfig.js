@@ -32,6 +32,98 @@ export const PERMISSION_LEVELS = [
   PERMISSIONS.FULL,
 ];
 
+/**
+ * Search backends available to the `web_search` tool. These are deliberately
+ * separate from model providers: Ragtag can talk to any OpenAI/Anthropic
+ * compatible endpoint while searching through a dedicated search API.
+ *
+ * `keyless` backends need a base URL instead of an API key (SearXNG).
+ */
+export const SEARCH_PROVIDERS = [
+  {
+    id: 'tavily',
+    name: 'Tavily',
+    defaultBaseUrl: 'https://api.tavily.com',
+    envKey: 'TAVILY_API_KEY',
+    keyHint: 'tvly-...',
+  },
+  {
+    id: 'brave',
+    name: 'Brave Search',
+    defaultBaseUrl: 'https://api.search.brave.com',
+    envKey: 'BRAVE_SEARCH_API_KEY',
+    keyHint: 'Brave Search subscription token',
+  },
+  {
+    id: 'exa',
+    name: 'Exa',
+    defaultBaseUrl: 'https://api.exa.ai',
+    envKey: 'EXA_API_KEY',
+    keyHint: 'exa API key',
+  },
+  {
+    id: 'serper',
+    name: 'Serper',
+    defaultBaseUrl: 'https://google.serper.dev',
+    envKey: 'SERPER_API_KEY',
+    keyHint: 'Serper API key',
+  },
+  {
+    id: 'bocha',
+    name: 'Bocha',
+    defaultBaseUrl: 'https://api.bocha.cn',
+    envKey: 'BOCHA_API_KEY',
+    keyHint: 'sk-...',
+  },
+  {
+    id: 'kimi',
+    name: 'Kimi (Moonshot)',
+    defaultBaseUrl: 'https://api.moonshot.cn/v1',
+    envKey: 'MOONSHOT_API_KEY',
+    keyHint: 'sk-...',
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    defaultBaseUrl: 'https://api.deepseek.com/v1',
+    envKey: 'DEEPSEEK_API_KEY',
+    keyHint: 'sk-...',
+  },
+  {
+    id: 'zhipu',
+    name: 'Zhipu (GLM)',
+    defaultBaseUrl: 'https://open.bigmodel.cn/api',
+    envKey: 'ZHIPU_API_KEY',
+    keyHint: 'API key',
+  },
+  {
+    id: 'searxng',
+    name: 'SearXNG',
+    defaultBaseUrl: '',
+    baseUrlEnv: 'SEARXNG_URL',
+    keyless: true,
+    keyHint: '',
+  },
+];
+
+export const SEARCH_PROVIDER_IDS = SEARCH_PROVIDERS.map(provider => provider.id);
+
+export const DEFAULT_SEARCH_RESULTS = 5;
+export const MAX_SEARCH_RESULTS = 10;
+
+export function webSearchProviderMeta(providerId) {
+  return SEARCH_PROVIDERS.find(provider => provider.id === providerId) ?? null;
+}
+
+export function emptyWebSearch() {
+  return {
+    provider: 'off',
+    maxResults: DEFAULT_SEARCH_RESULTS,
+    apiKeys: Object.fromEntries(SEARCH_PROVIDERS.map(provider => [provider.id, ''])),
+    baseUrls: Object.fromEntries(SEARCH_PROVIDERS.map(provider => [provider.id, ''])),
+  };
+}
+
 const PROVIDER_PRESETS = [
   {
     id: 'openai',
@@ -53,8 +145,8 @@ const PROVIDER_PRESETS = [
     format: 'openai',
     baseUrl: 'https://api.deepseek.com',
     models: [
-      { id: 'deepseek-chat', name: 'DeepSeek Chat', source: 'custom' },
-      { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner', source: 'custom' },
+      { id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash', source: 'custom' },
+      { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', source: 'custom' },
     ],
   },
   {
@@ -168,6 +260,7 @@ export function emptyGlobalConfig() {
     activeProviderId: 'openai',
     providers: defaultProviders(),
     projectPermissions: {},
+    webSearch: emptyWebSearch(),
   };
 }
 
@@ -266,6 +359,45 @@ function normalizeProviders(value) {
   return providers;
 }
 
+function normalizeHttpUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    return url.toString().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+function normalizeWebSearch(value) {
+  const search = emptyWebSearch();
+
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return search;
+  }
+
+  if (SEARCH_PROVIDER_IDS.includes(value.provider)) {
+    search.provider = value.provider;
+  }
+
+  const maxResults = Number(value.maxResults);
+  if (Number.isInteger(maxResults)) {
+    search.maxResults = Math.min(MAX_SEARCH_RESULTS, Math.max(1, maxResults));
+  }
+
+  for (const provider of SEARCH_PROVIDERS) {
+    const key = value.apiKeys?.[provider.id];
+    const baseUrl = value.baseUrls?.[provider.id];
+
+    if (typeof key === 'string') search.apiKeys[provider.id] = key.trim();
+    search.baseUrls[provider.id] = normalizeHttpUrl(baseUrl);
+  }
+
+  return search;
+}
+
 function normalizePermissions(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
 
@@ -299,6 +431,7 @@ function normalizeConfig(value) {
     ? value.outputFormat
     : 'standard';
   config.projectPermissions = normalizePermissions(value.projectPermissions);
+  config.webSearch = normalizeWebSearch(value.webSearch);
 
   // Chat-only wins if the same path ever appears in both lists.
   const chatOnly = new Set(config.chatOnlyProjects);
@@ -457,5 +590,62 @@ export function setOutputFormat(config, format) {
   return {
     ...config,
     outputFormat: OUTPUT_FORMATS.includes(format) ? format : config.outputFormat,
+  };
+}
+
+export function setWebSearchProvider(config, provider) {
+  if (provider !== 'off' && !SEARCH_PROVIDER_IDS.includes(provider)) {
+    return config;
+  }
+
+  return {
+    ...config,
+    webSearch: {
+      ...config.webSearch,
+      provider,
+    },
+  };
+}
+
+export function setWebSearchApiKey(config, provider, apiKey) {
+  if (!SEARCH_PROVIDER_IDS.includes(provider)) return config;
+
+  return {
+    ...config,
+    webSearch: {
+      ...config.webSearch,
+      apiKeys: {
+        ...config.webSearch.apiKeys,
+        [provider]: typeof apiKey === 'string' ? apiKey.trim() : '',
+      },
+    },
+  };
+}
+
+export function setWebSearchBaseUrl(config, provider, baseUrl) {
+  if (!SEARCH_PROVIDER_IDS.includes(provider)) return config;
+
+  return {
+    ...config,
+    webSearch: {
+      ...config.webSearch,
+      baseUrls: {
+        ...config.webSearch.baseUrls,
+        [provider]: normalizeHttpUrl(baseUrl),
+      },
+    },
+  };
+}
+
+export function setWebSearchMaxResults(config, maxResults) {
+  const value = Number(maxResults);
+  if (!Number.isInteger(value)) return config;
+
+  return {
+    ...config,
+    webSearch: {
+      ...config.webSearch,
+      maxResults: Math.min(MAX_SEARCH_RESULTS, Math.max(1, value)),
+    },
   };
 }

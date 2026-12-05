@@ -49,6 +49,8 @@ export function toolLabel(name, t) {
       return t('output.tools.listFiles');
     case 'run_command':
       return t('output.tools.runCommand');
+    case 'web_search':
+      return t('output.tools.webSearch');
     default:
       return name;
   }
@@ -72,6 +74,8 @@ export function toolTitle(tool, t) {
       return `${label} (${args.path || '.'})`;
     case 'run_command':
       return `${label} (${args.command ?? ''})`;
+    case 'web_search':
+      return `${label} (${args.query ?? ''})`;
     default:
       return label;
   }
@@ -128,6 +132,8 @@ export function toolSummary(tool, t) {
       return meta.exitCode === 0
         ? `${t('output.exited')} (${t('output.exitCode', { code: 0 })})`
         : `${t('output.failed')} (${t('output.exitCode', { code: meta.exitCode ?? 1 })})`;
+    case 'web_search':
+      return t('output.searchResults', { count: meta.count ?? 0 });
     default:
       return t('output.done');
   }
@@ -139,6 +145,11 @@ function pushArgs(lines, tool, t, tone = 'faint') {
   if (tool.name === 'run_command') {
     lines.push({ text: `   ${t('output.args.command')}: ${args.command ?? ''}`, tone });
     if (args.cwd) lines.push({ text: `   ${t('output.args.cwd')}: ${args.cwd}`, tone });
+    return;
+  }
+
+  if (tool.name === 'web_search') {
+    lines.push({ text: `   ${t('output.args.query')}: ${args.query ?? ''}`, tone });
     return;
   }
 

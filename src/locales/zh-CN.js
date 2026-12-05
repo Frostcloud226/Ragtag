@@ -18,6 +18,7 @@ export default {
     chat: '仅聊天',
     trusted: '已信任',
     searchOnly: '仅可搜索',
+    searchOff: '搜索未配置',
   },
   permission: {
     readonly: '只读',
@@ -41,7 +42,13 @@ export default {
     model: '模型',
     mode: '模式',
     language: '语言',
-    exit: 'esc / ctrl+c 退出',
+    exit: 'ctrl+c / ctrl+d 连按两次退出',
+  },
+
+  exit: {
+    confirm: ({ key }) => `再按一次 ctrl+${key} 退出。`,
+    session: ({ title, id }) => `会话已保存：${title}（${id}）`,
+    resume: ({ id }) => `下次运行 ragtag --resume ${id} 即可重新进入，也可以在新会话里用 /sessions 选择。`,
   },
 
   panel: {
@@ -94,11 +101,11 @@ export default {
       shortcuts: {
         escape: {
           keys: 'esc',
-          description: '关闭面板或取消对话框；在首页则退出应用。',
+          description: '关闭面板或取消对话框；在首页和对话页 esc 不再生效。',
         },
         ctrlC: {
-          keys: 'ctrl+c',
-          description: '随时退出 Ragtag。',
+          keys: 'ctrl+c / ctrl+d',
+          description: '退出 Ragtag；同一按键需连按两次确认。',
         },
         arrows: {
           keys: '↑ / ↓',
@@ -119,6 +126,7 @@ export default {
       sections: {
         general: '通用',
         model: '模型服务',
+        webSearch: '联网搜索',
         directory: '当前目录',
         files: '配置文件',
       },
@@ -176,6 +184,32 @@ export default {
           label: '添加供应商',
           description: '新建一个 OpenAI 格式的供应商，然后修改它的 Base URL 和 API Key。',
         },
+        webSearchProvider: {
+          label: '供应商',
+          description:
+            'web_search 工具使用的搜索后端。关闭即禁用联网搜索；配置后仅聊天模式也可以使用搜索。',
+        },
+        webSearchApiKey: {
+          label: '{provider} API Key',
+          description: '保存在本机 ~/.ragtag/config.json（权限 0600）。留空则保持当前 Key 不变。',
+          editHint: '粘贴搜索 API Key 后按 enter。留空保持当前 Key。esc 取消。',
+          editFooter: 'enter 保存 · esc 取消 · 留空保持当前 Key',
+        },
+        webSearchBaseUrl: {
+          label: '搜索 Base URL',
+          description: '可选：覆盖当前搜索后端的接口地址。留空使用默认地址。',
+          descriptionRequired: 'SearXNG 实例地址。该实例需要允许 JSON 输出格式。',
+          editHint: '输入搜索接口地址后按 enter。esc 取消。',
+          editFooter: 'enter 保存 · esc 取消 · 留空恢复默认',
+        },
+        clearWebSearchKey: {
+          label: '清除 {provider} Key',
+          description: '删除当前搜索供应商已保存的 API Key。',
+        },
+        webSearchMaxResults: {
+          label: '搜索结果数',
+          description: '每次搜索最多返回给模型的结果数量。',
+        },
         permission: {
           label: '权限',
           description:
@@ -202,6 +236,7 @@ export default {
         formatAnthropic: 'Anthropic 格式',
         notSet: '未设置',
         apiKeySet: '已设置 ••••••••',
+        results: ({ count }) => `${count} 条结果`,
       },
       status: {
         saved: '已保存',
@@ -245,8 +280,10 @@ export default {
       readFile: '读取文件',
       listFiles: '列出文件',
       runCommand: '终端',
+      webSearch: '联网搜索',
     },
     running: '运行中…',
+    searchResults: ({ count }) => `${count} 条结果`,
     linesChanged: ({ added, removed }) => `+${added} 行 -${removed} 行`,
     linesAdded: ({ count }) => `+${count} 行`,
     linesRemoved: ({ count }) => `-${count} 行`,
@@ -262,6 +299,7 @@ export default {
       path: '路径',
       command: '命令',
       cwd: '目录',
+      query: '查询',
       depth: '深度',
       offset: '起始行',
       limit: '行数',
@@ -272,12 +310,12 @@ export default {
 
   chat: {
     placeholder: '给模型发消息…',
-    runningPlaceholder: '生成中… esc 取消',
+    runningPlaceholder: '生成中… ctrl+c 取消',
     missingKey: '请先在 /config 中设置 API Key。',
     missingModel: '请先在 /config 中选择模型。',
     error: ({ message }) => `请求失败：${message}`,
     cancelled: '已取消生成。',
-    footer: 'esc 返回 · PgUp/PgDn 滚动 · /new 新会话 · /sessions 切换',
+    footer: 'PgUp/PgDn 滚动 · /new 新会话 · /sessions 切换 · ctrl+c / ctrl+d 连按两次退出',
     session: ({ provider, model }) => `${provider} · ${model}`,
   },
 
@@ -295,6 +333,7 @@ export default {
     sessionDeleteFailed: '无法删除会话。',
     sessionOpenFailed: '无法打开会话。',
     sessionCreateFailed: '无法创建新会话。',
+    sessionResumeMissing: ({ id }) => `没有找到会话 ${id}，已进入新会话。`,
   },
 
   onboarding: {

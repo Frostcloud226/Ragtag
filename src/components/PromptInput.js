@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 import { TextInput } from '@inkjs/ui';
 import { suggestCommands } from '../commands.js';
@@ -8,6 +8,20 @@ const h = React.createElement;
 
 const MAX_VISIBLE = 6;
 const LABEL_WIDTH = 20;
+
+// Rendered before the text input so its input listener is registered first.
+// @inkjs/ui inserts ctrl+d as the letter "d"; flagging the press here lets the
+// prompt drop that insertion and keep the text the user actually typed.
+function ExitKeyGuard({ isActive, onCtrlD }) {
+  useInput(
+    (input, key) => {
+      if (key.ctrl && input === 'd') onCtrlD();
+    },
+    { isActive },
+  );
+
+  return null;
+}
 
 export default function PromptInput({
   inputKey,
@@ -23,12 +37,22 @@ export default function PromptInput({
   const [value, setValue] = useState('');
   const [selected, setSelected] = useState(0);
   const [completion, setCompletion] = useState({ key: 0, text: '' });
+  const ctrlDRef = useRef(false);
 
   useEffect(() => {
     setValue('');
     setSelected(0);
     setCompletion({ key: 0, text: '' });
   }, [inputKey]);
+
+  const armCtrlD = () => {
+    ctrlDRef.current = true;
+    // Fallback in case the insertion never reaches onChange (for example when
+    // the input is remounted in the same tick).
+    setTimeout(() => {
+      ctrlDRef.current = false;
+    }, 0);
+  };
 
   const suggestions = useMemo(
     () => (isDisabled || !t ? [] : suggestCommands(value, t)),
@@ -103,6 +127,13 @@ export default function PromptInput({
           placeholder,
           onSubmit,
           onChange: next => {
+            if (ctrlDRef.current) {
+              ctrlDRef.current = false;
+              // Undo the literal "d" @inkjs/ui inserted for ctrl+d.
+              setCompletion(previous => ({ key: previous.key + 1, text: value }));
+              return;
+            }
+
             setValue(next);
             onChange?.(next);
           },
@@ -112,7 +143,11 @@ export default function PromptInput({
     ),
   );
 
-  if (suggestions.length === 0) return inputBox;
+  const keyGuard = h(ExitKeyGuard, { isActive: !isDisabled, onCtrlD: armCtrlD });
+
+  if (suggestions.length === 0) {
+    return h(React.Fragment, null, keyGuard, inputBox);
+  }
 
   const hint =
     suggestions.length > visible.length
@@ -125,6 +160,7 @@ export default function PromptInput({
   return h(
     React.Fragment,
     null,
+    keyGuard,
     inputBox,
     h(
       Box,

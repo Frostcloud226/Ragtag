@@ -2,6 +2,7 @@ import { exec } from 'node:child_process';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { PERMISSIONS } from '../settings/globalConfig.js';
+import { formatSearchResults, runWebSearch } from './search.js';
 
 const MAX_TEXT = 30000;
 const DEFAULT_TIMEOUT_MS = 120000;
@@ -79,16 +80,45 @@ export const TOOL_DEFINITIONS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'web_search',
+    description:
+      'Search the public web for current information. Returns ranked titles, URLs and snippets. Use it for recent events, release notes, API documentation, prices or any fact that may be newer than your training data. Cite the returned URLs in your answer.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'Search query. Include names, versions and dates to improve results.',
+        },
+        max_results: {
+          type: 'integer',
+          description: 'How many results to return (1-10). Defaults to the configured value.',
+        },
+        freshness: {
+          type: 'string',
+          enum: ['day', 'week', 'month', 'year'],
+          description: 'Optional publication-date filter.',
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 const READ_TOOLS = ['read_file', 'list_files'];
-const WORKSPACE_TOOLS = [...READ_TOOLS, 'write_file', 'edit_file'];
+const WEB_TOOLS = ['web_search'];
+const READONLY_TOOLS = [...READ_TOOLS, ...WEB_TOOLS];
+const WORKSPACE_TOOLS = [...READ_TOOLS, 'write_file', 'edit_file', ...WEB_TOOLS];
 const FULL_TOOLS = [...WORKSPACE_TOOLS, 'run_command'];
 
 export function toolsForPermission(permission) {
-  if (permission === PERMISSIONS.FULL) return TOOL_DEFINITIONS;
+  if (permission === PERMISSIONS.FULL) {
+    return TOOL_DEFINITIONS.filter(tool => FULL_TOOLS.includes(tool.name));
+  }
   if (permission === PERMISSIONS.READ_ONLY) {
-    return TOOL_DEFINITIONS.filter(tool => READ_TOOLS.includes(tool.name));
+    return TOOL_DEFINITIONS.filter(tool => READONLY_TOOLS.includes(tool.name));
   }
   return TOOL_DEFINITIONS.filter(tool => WORKSPACE_TOOLS.includes(tool.name));
 }
@@ -367,8 +397,58 @@ function getTool(name) {
   return TOOL_DEFINITIONS.find(tool => tool.name === name) ?? null;
 }
 
-export function toolsForSession({ mode, trusted, permission = PERMISSIONS.WORKSPACE }) {
-  return mode === 'agent' && trusted ? toolsForPermission(permission) : [];
+export function toolsForSession({
+  mode,
+  trusted,
+  permission = PERMISSIONS.WORKSPACE,
+  searchEnabled = false,
+}) {
+  if (mode === 'agent' && trusted) {
+    const tools = toolsForPermission(permission);
+    return searchEnabled ? tools : tools.filter(tool => tool.name !== 'web_search');
+  }
+
+  if (searchEnabled) {
+    return TOOL_DEFINITIONS.filter(tool => tool.name === 'web_search');
+  }
+
+  return [];
+}
+
+async function webSearchTool(args, options) {
+  const search = options.search;
+
+  if (!search || search.provider === 'off') {
+    return result(
+      false,
+      'Web search is not configured. Choose a search provider in /config.',
+      'Web search is not configured. Choose a search provider in /config.',
+      { kind: 'search', configured: false },
+    );
+  }
+
+  try {
+    const searchResult = await runWebSearch(search, args, {
+      fetchImpl: options.fetchImpl,
+      env: options.env,
+      signal: options.signal,
+    });
+    const text = formatSearchResults(searchResult);
+
+    return result(true, text, text, {
+      kind: 'search',
+      provider: searchResult.provider,
+      query: searchResult.query,
+      count: searchResult.results.length,
+      durationMs: searchResult.durationMs,
+    });
+  } catch (error) {
+    return result(false, error.message, `Web search failed: ${error.message}`, {
+      kind: 'search',
+      error: true,
+      provider: options.search?.provider ?? null,
+    });
+  }
 }
 
 /** Execute one tool call. Errors are returned instead of thrown for the agent. */
@@ -404,6 +484,8 @@ export async function executeTool(name, args, options = {}) {
         return await listFilesTool(root, args ?? {}, allowOutside);
       case 'run_command':
         return await runCommandTool(root, args ?? {}, { ...options, allowOutside });
+      case 'web_search':
+        return await webSearchTool(args ?? {}, options);
       default:
         return result(false, `Unsupported tool: ${name}`, `Unsupported tool: ${name}`);
     }

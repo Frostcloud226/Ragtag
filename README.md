@@ -38,12 +38,13 @@ Ragtag 是一个 **由 AI 从零编写、并由 AI 持续维护** 的实验性�
 - **两种 API 格式**：OpenAI `chat/completions` 与 Anthropic `messages`，统一流式解析
 - **模型列表**：从供应商 `GET /models` 拉取，也支持输入任意自定义模型 ID
 - **思考深度**：关闭 / 低 / 中 / 高；OpenAI 格式映射为 `reasoning_effort`，Anthropic 格式映射为 `thinking.budget_tokens`
+- **联网搜索**：内置 `web_search` 工具，支持 Tavily / Brave / Exa / Serper / Bocha / Kimi / DeepSeek / 智谱 / SearXNG；与模型供应商解耦，仅聊天模式也可用
 - **三种输出格式**：标准、扩展、详细
 - **Markdown 渲染**：回答里的标题、列表、引用、表格、链接和行内样式会渲染成终端样式，代码块保留缩进并单独着色；流式输出中途未闭合的代码块也能正确处理
 - **Agent 安全等级**：只读 / 工作区内 / 完全权限，工具集随等级收紧
-- **Agent 工具**：读取 / 写入 / 编辑文件、列出目录、运行终端命令（仅 Agent 模式；命令仅完全权限可用）
-- **对话持久化**：每个会话单独写入 `.ragtag/sessions/<id>.jsonl`，支持多会话历史、重启后恢复、随时切换
-- **多会话管理**：`/new` 开新会话，`/sessions` 切换 / 继续 / 删除历史会话，不再需要手动删历史文件
+- **Agent 工具**：读取 / 写入 / 编辑文件、列出目录、运行终端命令（仅 Agent 模式；命令仅完全权限可用）、联网搜索（所有模式可用，需配置搜索后端）
+- **对话持久化**：每个会话单独写入 `.ragtag/sessions/<id>.jsonl`，支持多会话历史、按 id 恢复、随时切换
+- **多会话管理**：`/new` 开新会话，`/sessions` 切换 / 继续 / 删除历史会话，退出时打印当前会话 id，下次可用 `--resume <id>` 重新进入，不再需要手动删历史文件
 - **流式输出**：文本与思考链实时渲染，工具调用与结果以卡片形式展示
 - **命令补全**：输入 `/` 即出现命令联想，`↑/↓` 选择、`tab` 补全，回车也能直接运行唯一前缀（`/se` → `/sessions`）
 - **面板式设置**：`/config`、`/model`、`/sessions`、`/help` 都使用全屏圆角面板
@@ -78,7 +79,10 @@ npm start
 
 要求 Node.js >= 22。
 
-- `esc` / `ctrl+c` 退出（对话中 `esc` 先取消生成 / 返回首页）
+- `ctrl+c` / `ctrl+d` 退出，需同一个按键连按两次确认；`esc` 只在配置、帮助、模型、会话等面板和对话框中用来关闭/返回
+- 对话生成中第一次按 `ctrl+c` 会取消生成，再按一次 `ctrl+c` 退出
+- 每次启动都会进入一个**新会话**；退出时会打印当前会话的名字和 id
+- `npm start -- --resume <id>`（安装后为 `ragtag --resume <id>`）重新进入指定会话；也可以在新会话里用 `/sessions` 选择
 - 输入框里敲 `/` 触发命令联想，`↑/↓` 选择、`tab` 补全（详见「命令补全」）
 - 启动时进入备用屏幕，退出后恢复原终端内容
 - 终端宽度不足 62 列时切换为紧凑版 Logo
@@ -108,6 +112,7 @@ npm start
 - **Base URL**：例如 `https://api.openai.com/v1`、`https://api.anthropic.com/v1`
 - **API Key**：保存在本机全局配置中；留空编辑会保持当前 Key，也可在设置中清除
 - **添加供应商**：新建一个 OpenAI 格式的自定义供应商
+- **联网搜索**：选择搜索后端、填写 Key / Base URL、调整结果数
 - **输出格式**：标准 / 扩展 / 详细
 - 语言和当前目录模式也在这里修改
 
@@ -139,6 +144,43 @@ API Key 以 0600 权限保存在 `~/.ragtag/config.json`。如果使用本地 Op
 | Xiaomi MiMo (Token Plan) | OpenAI | `https://token-plan-cn.xiaomimimo.com/v1` | 使用套餐生成的 Key |
 
 Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷新列表，或直接输入自定义模型 ID。Anthropic 兼容地址会自动补上 `/v1/messages` 路径。
+
+## 联网搜索
+
+`web_search` 工具让 Agent 能查最新信息，并返回标题、URL、摘要和发布时间。搜索后端与模型供应商**互相独立**：模型可以是任意 OpenAI / Anthropic 兼容端点，搜索可以走专门的服务。
+
+在 `/config` 的「联网搜索」里选择供应商并填入 Key 即可：
+
+| 搜索后端 | 默认地址 | 鉴权 / 说明 |
+| --- | --- | --- |
+| Tavily | `https://api.tavily.com` | Bearer Key，面向 LLM 的搜索结果 |
+| Brave Search | `https://api.search.brave.com` | `X-Subscription-Token` |
+| Exa | `https://api.exa.ai` | `x-api-key`，语义搜索 |
+| Serper | `https://google.serper.dev` | `X-API-KEY`，Google SERP |
+| Bocha | `https://api.bocha.cn` | Bearer Key，国内搜索 |
+| Kimi (Moonshot) | `https://api.moonshot.cn/v1` | 使用 Moonshot Key |
+| DeepSeek | `https://api.deepseek.com/v1` | 使用 DeepSeek Key |
+| Zhipu (GLM) | `https://open.bigmodel.cn/api` | 使用智谱 Key |
+| SearXNG | 需填写实例地址 | 无需 Key，实例需允许 JSON 输出 |
+
+也可以不把 Key 写进配置，改用环境变量：
+
+```bash
+export TAVILY_API_KEY=tvly-...
+# 或者 BRAVE_SEARCH_API_KEY / EXA_API_KEY / SERPER_API_KEY / BOCHA_API_KEY
+# MOONSHOT_API_KEY / DEEPSEEK_API_KEY / ZHIPU_API_KEY
+# SearXNG 用 SEARXNG_URL；通用变量为 RAGTAG_SEARCH_API_KEY
+```
+
+仍然需要在 `/config` 里选择搜索供应商；环境变量只提供凭据或地址。搜索结果数（1–10）和 Base URL 也可以在这里改。
+
+可用范围：
+
+- 仅聊天模式：配置后 `web_search` 是唯一工具；
+- Agent 只读 / 工作区内 / 完全权限：搜索始终可用，不受文件权限影响；
+- 未配置搜索时工具不会暴露，系统提示也会明确说明没有联网能力。
+
+详细调研（OpenAI / Anthropic / Gemini / DeepSeek / Kimi / Qwen / 智谱 / 豆包 / xAI / Perplexity 的服务端搜索模式，以及为什么 Ragtag 选择客户端搜索工具）见 [docs/web-search.md](docs/web-search.md)。
 
 ## 输出格式
 
@@ -176,7 +218,7 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 - `/sessions` —— 打开会话列表：`enter` 继续、`d` 删除（按两次确认）、`n` 新建
 - `/clear` —— 清空当前会话的消息（会话本身保留）
 
-普通输入会发送给当前模型；Agent 模式下模型可以调用工具并持续多轮执行，工具轮数不设上限，直到模型不再调用工具或按 esc 取消。
+普通输入会发送给当前模型；Agent 模式下模型可以调用工具并持续多轮执行，工具轮数不设上限，直到模型不再调用工具或按 `ctrl+c` 取消。
 
 ### 命令补全
 
@@ -221,7 +263,24 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
         { "id": "gpt-4.1", "name": "gpt-4.1", "source": "remote" }
       ]
     }
-  ]
+  ],
+  "webSearch": {
+    "provider": "tavily",
+    "maxResults": 5,
+    "apiKeys": {
+      "tavily": "tvly-...",
+      "brave": "",
+      "exa": "",
+      "serper": "",
+      "bocha": "",
+      "kimi": "",
+      "deepseek": "",
+      "zhipu": ""
+    },
+    "baseUrls": {
+      "searxng": "http://localhost:8080"
+    }
+  }
 }
 ```
 
@@ -230,6 +289,9 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 - `outputFormat`：`standard` / `expanded` / `detailed`
 - `projectPermissions`：目录权限，值为 `readonly` / `workspace` / `full`；未记录的 Agent 目录默认 `workspace`
 - `models[].source`：`remote`（从供应商获取）或 `custom`（手动输入）
+- `webSearch.provider`：`off` 或搜索后端 id（`tavily` / `brave` / `exa` / `serper` / `bocha` / `kimi` / `deepseek` / `zhipu` / `searxng`）
+- `webSearch.maxResults`：每次搜索返回给模型的结果数，1–10
+- `webSearch.apiKeys`：按后端分别保存 Key；`baseUrls` 可覆盖默认接口地址
 - 路径使用真实绝对路径；同一目录只会出现在 trusted / chat-only 其中一个列表
 
 ### 项目：`<project>/.ragtag/`
@@ -244,7 +306,7 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 └── .gitignore             # 默认忽略会话与历史文件
 ```
 
-`config.json` 里的 `currentSession` 记录当前会话 id。启动时如果该会话有内容，会直接恢复并进入对话；旧版本的 `history.jsonl` 会在首次启动时自动迁移成一个会话，原文件重命名为 `history.jsonl.legacy`。
+`config.json` 里的 `currentSession` 记录当前会话 id。每次正常启动都会开一个新会话，不会自动恢复上一次的对话；退出时会打印会话名字和 id，需要继续旧会话时用 `ragtag --resume <id>`，或在新会话里打开 `/sessions`。旧版本的 `history.jsonl` 会在首次启动时自动迁移成一个会话，原文件重命名为 `history.jsonl.legacy`。
 
 ## 工具与权限
 
@@ -252,8 +314,8 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 
 | 权限 | 可用工具 | 访问范围 |
 | --- | --- | --- |
-| 只读 `readonly` | `read_file`、`list_files` | 工作区内 |
-| 工作区内 `workspace` | 读取 / 写入 / 编辑 / 列出文件 | 仅工作区内路径；无 shell |
+| 只读 `readonly` | `read_file`、`list_files`、`web_search` | 工作区内 + 公网搜索 |
+| 工作区内 `workspace` | 读取 / 写入 / 编辑 / 列出文件、`web_search` | 仅工作区内路径；无 shell |
 | 完全权限 `full` | 全部工具 + `run_command` | 任意路径与 shell |
 
 - `read_file`：读取文件
@@ -261,6 +323,7 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 - `edit_file`：替换文件中的唯一文本片段
 - `list_files`：列出目录内容
 - `run_command`：运行 shell 命令并返回 stdout / stderr / 退出码
+- `web_search`：通过配置的搜索后端查询公网，返回标题 / URL / 摘要 / 发布时间；仅聊天模式也可用
 
 `readonly` 和 `workspace` 会拒绝工作目录外的文件路径；`run_command` 只在 `full` 下可用。仍请只信任你了解内容的目录。
 
@@ -268,7 +331,8 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 
 - 用户消息在发送时立即写入当前会话文件 `.ragtag/sessions/<id>.jsonl`
 - 每轮助手回复（包含思考、工具调用和结果）完成后写入
-- 启动时如果当前会话有历史记录，会直接打开并恢复上下文
+- 启动时进入新会话，不会自动恢复上一次的对话
+- 退出时打印当前会话的名字和 id；下次可用 `ragtag --resume <id>` 重新进入
 - `/new` 新建会话，`/sessions` 切换或删除历史会话，`/clear` 清空当前会话消息
 - 会话文件按目录隔离，同一个目录可以有任意多个会话
 
@@ -297,7 +361,8 @@ src/ai/sse.js                  # SSE 解析
 src/ai/messages.js             # 对话 / 工具调用消息转换
 src/ai/models.js               # 供应商模型列表获取
 src/ai/providers.js            # 请求头、URL、思考预算、错误
-src/ai/tools.js                # 文件 / 终端工具实现
+src/ai/search.js               # 联网搜索：多后端请求、结果归一化、配置解析
+src/ai/tools.js                # 文件 / 终端 / 搜索工具实现
 src/ai/systemPrompt.js         # Agent system prompt
 src/output/format.js           # 三种输出格式的纯函数渲染
 src/output/markdown.js         # 助手回答的 Markdown 渲染（marked + marked-terminal，输出 transcript 行模型）
@@ -308,6 +373,7 @@ src/settings/projectConfig.js  # 项目目录、多会话读写/切换/删除、
 src/i18n/index.js              # 语言检测与翻译
 src/locales/en.js              # 英文文案
 src/locales/zh-CN.js           # 简体中文文案
+docs/web-search.md             # 厂商联网搜索模式调研与实现说明
 src/test/*.test.js             # 单元测试
 ```
 
@@ -329,7 +395,8 @@ src/test/*.test.js             # 单元测试
 
 ## 后续
 
-- 仅聊天模式下的搜索工具
+- 网页正文抓取（`web_fetch`），形成搜索 → 读取 → 引用的完整闭环
+- 厂商原生服务端搜索模式（OpenAI Responses / Anthropic server tool / Gemini grounding）
 - 更细粒度的工具确认（写入 / 命令执行前询问）
 - 会话重命名、搜索与跨目录浏览
 - 多模态输入、附件和图片

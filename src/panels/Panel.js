@@ -89,6 +89,7 @@ export default function Panel({
   offset = 0,
   selectedId = null,
   status = null,
+  notice = null,
 }) {
   const width = Math.min(columns, Math.max(20, Math.min(MAX_WIDTH, columns - 4)));
   const { viewport, height, maxOffset } = panelMetrics(rows, lines.length);
@@ -142,23 +143,25 @@ export default function Panel({
           { width: 0, flexGrow: 1, flexShrink: 1 },
           h(Text, { color: colors.faint, wrap: 'truncate' }, footer),
         ),
-        status?.text || position
+        status?.text || notice || position
           ? h(
               Box,
               { flexShrink: 0 },
-              status?.text
-                ? h(
-                    Text,
-                    {
-                      color: status.kind === 'error' ? colors.danger : colors.success,
-                    },
-                    status.text,
-                  )
-                : null,
+              notice
+                ? h(Text, { color: colors.notice }, notice)
+                : status?.text
+                  ? h(
+                      Text,
+                      {
+                        color: status.kind === 'error' ? colors.danger : colors.success,
+                      },
+                      status.text,
+                    )
+                  : null,
               position
                 ? h(
                     Text,
-                    { color: colors.faint, marginLeft: status?.text ? 1 : 0 },
+                    { color: colors.faint, marginLeft: status?.text || notice ? 1 : 0 },
                     position,
                   )
                 : null,

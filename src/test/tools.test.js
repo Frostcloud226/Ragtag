@@ -40,6 +40,88 @@ test('tools follow mode and permission level', () => {
   );
 });
 
+test('web_search is exposed in chat-only mode and at every permission level', () => {
+  assert.deepEqual(
+    toolsForSession({ mode: 'chat', trusted: false, searchEnabled: true }).map(
+      tool => tool.name,
+    ),
+    ['web_search'],
+  );
+  assert.deepEqual(
+    toolsForSession({ mode: 'chat', trusted: false, searchEnabled: false }),
+    [],
+  );
+
+  for (const permission of [
+    PERMISSIONS.READ_ONLY,
+    PERMISSIONS.WORKSPACE,
+    PERMISSIONS.FULL,
+  ]) {
+    const names = toolsForSession({
+      mode: 'agent',
+      trusted: true,
+      permission,
+      searchEnabled: true,
+    }).map(tool => tool.name);
+
+    assert.ok(names.includes('web_search'), `missing web_search for ${permission}`);
+  }
+});
+
+test('web_search returns normalized results through the tool layer', async t => {
+  const root = fixture(t);
+  const search = {
+    provider: 'tavily',
+    maxResults: 5,
+    apiKeys: { tavily: 'tvly-test' },
+    baseUrls: {},
+  };
+
+  const result = await executeTool(
+    'web_search',
+    { query: 'ragtag agent', max_results: 1 },
+    {
+      cwd: root,
+      search,
+      env: {},
+      fetchImpl: async (url, init) => {
+        assert.equal(url, 'https://api.tavily.com/search');
+        assert.equal(init.headers.authorization, 'Bearer tvly-test');
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                title: 'Ragtag',
+                url: 'https://example.com/ragtag',
+                content: 'A terminal agent.',
+                published_date: '2026-01-01',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    },
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.meta.kind, 'search');
+  assert.equal(result.meta.count, 1);
+  assert.match(result.output, /Ragtag/);
+  assert.match(result.output, /https:\/\/example\.com\/ragtag/);
+});
+
+test('web_search reports missing configuration as a tool error', async t => {
+  const result = await executeTool(
+    'web_search',
+    { query: 'ragtag' },
+    { cwd: fixture(t), search: { provider: 'off' } },
+  );
+
+  assert.equal(result.ok, false);
+  assert.match(result.output, /not configured/);
+});
+
 test('write, read, edit and list tools operate inside the project root', async t => {
   const root = fixture(t);
 

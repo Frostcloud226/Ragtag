@@ -18,6 +18,7 @@ export default {
     chat: 'Chat only',
     trusted: 'trusted',
     searchOnly: 'search only',
+    searchOff: 'search not configured',
   },
   permission: {
     readonly: 'Read only',
@@ -43,7 +44,13 @@ export default {
     model: 'model',
     mode: 'mode',
     language: 'language',
-    exit: 'esc / ctrl+c to exit',
+    exit: 'ctrl+c / ctrl+d twice to exit',
+  },
+
+  exit: {
+    confirm: ({ key }) => `Press ctrl+${key} again to exit.`,
+    session: ({ title, id }) => `Session kept: ${title} (${id}).`,
+    resume: ({ id }) => `Next time run: ragtag --resume ${id} — or pick it in /sessions.`,
   },
 
   panel: {
@@ -96,11 +103,12 @@ export default {
       shortcuts: {
         escape: {
           keys: 'esc',
-          description: 'Close a panel or cancel a dialog; exit from the home screen.',
+          description:
+            'Close a panel or cancel a dialog. On the home and chat screens esc does nothing.',
         },
         ctrlC: {
-          keys: 'ctrl+c',
-          description: 'Exit Ragtag at any time.',
+          keys: 'ctrl+c / ctrl+d',
+          description: 'Exit Ragtag; press the same key twice to confirm.',
         },
         arrows: {
           keys: '↑ / ↓',
@@ -121,6 +129,7 @@ export default {
       sections: {
         general: 'General',
         model: 'Model service',
+        webSearch: 'Web search',
         directory: 'This directory',
         files: 'Config files',
       },
@@ -181,6 +190,36 @@ export default {
           label: 'Add provider',
           description: 'Create another OpenAI-format provider, then edit its Base URL and API key.',
         },
+        webSearchProvider: {
+          label: 'Provider',
+          description:
+            'Backend used by the web_search tool. Off disables web search; chat-only sessions can still search when a provider is configured.',
+        },
+        webSearchApiKey: {
+          label: '{provider} API key',
+          description:
+            'Stored locally in ~/.ragtag/config.json with mode 0600. Leave empty to keep the current key.',
+          editHint:
+            'Paste the search API key and press enter. Leave empty to keep the current key. esc cancels.',
+          editFooter: 'enter save · esc cancel · empty keeps current key',
+        },
+        webSearchBaseUrl: {
+          label: 'Search Base URL',
+          description:
+            'Optional endpoint override for the selected search backend. Leave empty to use the default.',
+          descriptionRequired:
+            'SearXNG instance URL. The instance must allow the JSON output format.',
+          editHint: 'Type the search endpoint and press enter. esc cancels.',
+          editFooter: 'enter save · esc cancel · empty resets to default',
+        },
+        clearWebSearchKey: {
+          label: 'Clear {provider} key',
+          description: 'Remove the stored API key for this search provider.',
+        },
+        webSearchMaxResults: {
+          label: 'Search results',
+          description: 'Maximum number of results returned to the model per search.',
+        },
         permission: {
           label: 'Permission',
           description:
@@ -208,6 +247,7 @@ export default {
         formatAnthropic: 'Anthropic format',
         notSet: 'not set',
         apiKeySet: 'set ••••••••',
+        results: ({ count }) => `${count} results`,
       },
       status: {
         saved: 'saved',
@@ -251,8 +291,10 @@ export default {
       readFile: 'Read file',
       listFiles: 'List files',
       runCommand: 'Terminal',
+      webSearch: 'Web search',
     },
     running: 'running…',
+    searchResults: ({ count }) => `${count} results`,
     linesChanged: ({ added, removed }) => `+${added} lines -${removed} lines`,
     linesAdded: ({ count }) => `+${count} lines`,
     linesRemoved: ({ count }) => `-${count} lines`,
@@ -268,6 +310,7 @@ export default {
       path: 'path',
       command: 'command',
       cwd: 'cwd',
+      query: 'query',
       depth: 'depth',
       offset: 'offset',
       limit: 'limit',
@@ -278,12 +321,12 @@ export default {
 
   chat: {
     placeholder: 'Message the model…',
-    runningPlaceholder: 'Generating… esc cancels',
+    runningPlaceholder: 'Generating… ctrl+c cancels',
     missingKey: 'Set an API key in /config before sending a message.',
     missingModel: 'Choose a model in /config before sending a message.',
     error: ({ message }) => `Request failed: ${message}`,
     cancelled: 'Generation cancelled.',
-    footer: 'esc back · PgUp/PgDn scroll · /new new · /sessions switch',
+    footer: 'PgUp/PgDn scroll · /new new · /sessions switch · ctrl+c / ctrl+d ×2 to exit',
     session: ({ provider, model }) => `${provider} · ${model}`,
   },
 
@@ -302,6 +345,7 @@ export default {
     sessionDeleteFailed: 'Could not delete the session.',
     sessionOpenFailed: 'Could not open the session.',
     sessionCreateFailed: 'Could not start a new session.',
+    sessionResumeMissing: ({ id }) => `Session ${id} was not found, starting a new conversation.`,
   },
 
   onboarding: {

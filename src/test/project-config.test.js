@@ -20,6 +20,7 @@ import {
   deleteSession,
   ensureProject,
   ensureSession,
+  hasSession,
   listSessions,
   loadProjectConfig,
   readHistory,
@@ -226,6 +227,16 @@ test('setCurrentSession ignores sessions that do not exist', t => {
 
   setCurrentSession(fixture.project, created.id);
   assert.equal(currentSessionId(fixture.project), created.id);
+});
+
+test('hasSession only matches ids with an existing session file', t => {
+  const fixture = createFixture(t);
+  const created = createSession(fixture.project);
+
+  assert.equal(hasSession(fixture.project, created.id), true);
+  assert.equal(hasSession(fixture.project, '20990101-000000-abcdef'), false);
+  assert.equal(hasSession(fixture.project, '../config'), false);
+  assert.equal(hasSession(fixture.project, null), false);
 });
 
 test('ensureSession reuses the active session or creates one', t => {

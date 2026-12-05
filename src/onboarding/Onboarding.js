@@ -41,7 +41,7 @@ function PathRow({ label, value }) {
   );
 }
 
-export default function Onboarding({ columns, rows, t, directory, onComplete, onCancel }) {
+export default function Onboarding({ columns, rows, t, directory, notice = null, onComplete, onCancel }) {
   const [step, setStep] = useState('mode');
   const [modeIndex, setModeIndex] = useState(AGENT_OPTION);
   const [trustIndex, setTrustIndex] = useState(TRUST_YES);
@@ -189,6 +189,13 @@ export default function Onboarding({ columns, rows, t, directory, onComplete, on
       ),
     ),
     h(Box, { flexGrow: 1 }),
+    notice
+      ? h(
+          Box,
+          { marginTop: 1 },
+          h(Text, { color: colors.notice }, notice),
+        )
+      : null,
     h(
       Box,
       { marginTop: 2 },

@@ -246,12 +246,17 @@ export function ensureProject(directory = process.cwd()) {
   }
 }
 
+/** Whether a session file exists for this id. */
+export function hasSession(directory = process.cwd(), id) {
+  return validSessionId(id) && existsSync(projectSessionPath(directory, id));
+}
+
 /** Session id stored as the project's active conversation, if it still exists. */
 export function currentSessionId(directory = process.cwd()) {
   const config = loadProjectConfig(directory);
   const id = config?.currentSession;
 
-  return validSessionId(id) && existsSync(projectSessionPath(directory, id)) ? id : null;
+  return hasSession(directory, id) ? id : null;
 }
 
 export function setCurrentSession(directory = process.cwd(), id = null) {

@@ -36,7 +36,7 @@ test('help panel lists commands and shortcuts in both languages', () => {
     assert.ok(labels.includes('/lang [en|zh]'));
     assert.ok(labels.includes('/model'));
     assert.ok(labels.includes('esc'));
-    assert.ok(labels.includes('ctrl+c'));
+    assert.ok(labels.includes('ctrl+c / ctrl+d'));
   }
 });
 
@@ -66,7 +66,7 @@ test('settings panel exposes output, provider, model and thinking', () => {
 
   assert.deepEqual(
     groups.map(group => group.heading),
-    ['General', 'Model service', 'This directory'],
+    ['General', 'Model service', 'Web search', 'This directory'],
   );
 
   const items = groups.flatMap(group => group.items);
@@ -84,6 +84,7 @@ test('settings panel exposes output, provider, model and thinking', () => {
       'apiKey',
       'clearApiKey',
       'addProvider',
+      'webSearchProvider',
       'permission',
       'mode',
     ],
@@ -97,7 +98,45 @@ test('settings panel exposes output, provider, model and thinking', () => {
   assert.equal(items.find(item => item.id === 'providerFormat').value, 'OpenAI format');
   assert.equal(items.find(item => item.id === 'baseUrl').value, 'https://api.openai.com/v1');
   assert.equal(items.find(item => item.id === 'apiKey').value, 'set ••••••••');
+  assert.equal(items.find(item => item.id === 'webSearchProvider').value, 'off');
   assert.equal(items.find(item => item.id === 'permission').value, 'Workspace only');
+});
+
+test('settings panel exposes search provider key, endpoint and result count', () => {
+  const provider = {
+    id: 'openai',
+    name: 'OpenAI',
+    format: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    apiKey: 'sk-test',
+    model: 'gpt-4.1',
+    thinking: 'off',
+    models: [],
+  };
+
+  const groups = buildSettingsGroups({
+    t: translator('en'),
+    locale: 'en',
+    mode: 'chat',
+    provider,
+    providers: [provider],
+    outputFormat: 'standard',
+    webSearch: {
+      provider: 'tavily',
+      maxResults: 8,
+      apiKeys: { tavily: 'tvly-test' },
+      baseUrls: {},
+    },
+  });
+
+  const items = groups.flatMap(group => group.items);
+  const find = id => items.find(item => item.id === id);
+
+  assert.equal(find('webSearchProvider').value, 'Tavily');
+  assert.equal(find('webSearchApiKey').value, 'set ••••••••');
+  assert.equal(find('webSearchBaseUrl').value, 'https://api.tavily.com');
+  assert.equal(find('webSearchMaxResults').value, '8 results');
+  assert.ok(find('clearWebSearchKey'));
 });
 
 test('settings panel handles an empty provider without crashing', () => {

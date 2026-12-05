@@ -1,9 +1,13 @@
 import {
+  MAX_SEARCH_RESULTS,
   OUTPUT_FORMATS,
   PERMISSION_LEVELS,
   PERMISSIONS,
   PROVIDER_FORMATS,
+  SEARCH_PROVIDERS,
   THINKING_LEVELS,
+  emptyWebSearch,
+  webSearchProviderMeta,
 } from '../settings/globalConfig.js';
 import { LOCALES } from '../i18n/index.js';
 import { prettyPath } from '../config.js';
@@ -26,12 +30,20 @@ export function buildSettingsGroups({
   providers,
   outputFormat,
   permission = PERMISSIONS.WORKSPACE,
+  webSearch = emptyWebSearch(),
 }) {
   const isAgent = mode === 'agent';
   const providerOptions = providers.map(entry => ({
     value: entry.id,
     label: entry.name,
   }));
+  const searchMeta = webSearchProviderMeta(webSearch.provider);
+  const searchKey = webSearch.apiKeys?.[webSearch.provider] ?? '';
+  const searchBaseUrl = webSearch.baseUrls?.[webSearch.provider] ?? '';
+  const maxResultsOptions = Array.from({ length: MAX_SEARCH_RESULTS }, (_, index) => {
+    const value = index + 1;
+    return { value, label: t('panel.config.values.results', { count: value }) };
+  });
 
   return [
     {
@@ -169,6 +181,92 @@ export function buildSettingsGroups({
           description: t('panel.config.items.addProvider.description'),
           value: '+',
         },
+      ],
+    },
+    {
+      heading: t('panel.config.sections.webSearch'),
+      items: [
+        {
+          id: 'webSearchProvider',
+          type: 'cycle',
+          label: t('panel.config.items.webSearchProvider.label'),
+          description: t('panel.config.items.webSearchProvider.description'),
+          value: searchMeta?.name ?? t('panel.config.values.off'),
+          rawValue: webSearch.provider,
+          options: [
+            { value: 'off', label: t('panel.config.values.off') },
+            ...SEARCH_PROVIDERS.map(entry => ({ value: entry.id, label: entry.name })),
+          ],
+        },
+        ...(searchMeta
+          ? [
+              ...(searchMeta.keyless
+                ? []
+                : [
+                    {
+                      id: 'webSearchApiKey',
+                      type: 'text',
+                      label: t('panel.config.items.webSearchApiKey.label', {
+                        provider: searchMeta.name,
+                      }),
+                      description: t('panel.config.items.webSearchApiKey.description', {
+                        provider: searchMeta.name,
+                      }),
+                      value: searchKey
+                        ? t('panel.config.values.apiKeySet')
+                        : t('panel.config.values.notSet'),
+                      editValue: '',
+                      editHint: t('panel.config.items.webSearchApiKey.editHint'),
+                      editFooter: t('panel.config.items.webSearchApiKey.editFooter'),
+                      placeholder: searchMeta.keyHint || t('panel.config.values.notSet'),
+                      secret: true,
+                    },
+                  ]),
+              {
+                id: 'webSearchBaseUrl',
+                type: 'text',
+                label: t('panel.config.items.webSearchBaseUrl.label'),
+                description: searchMeta.keyless
+                  ? t('panel.config.items.webSearchBaseUrl.descriptionRequired')
+                  : t('panel.config.items.webSearchBaseUrl.description'),
+                value:
+                  searchBaseUrl ||
+                  searchMeta.defaultBaseUrl ||
+                  t('panel.config.values.notSet'),
+                editValue: searchBaseUrl,
+                editHint: t('panel.config.items.webSearchBaseUrl.editHint'),
+                editFooter: t('panel.config.items.webSearchBaseUrl.editFooter'),
+                placeholder:
+                  searchMeta.defaultBaseUrl || 'https://searxng.example.com',
+              },
+              ...(searchKey && !searchMeta.keyless
+                ? [
+                    {
+                      id: 'clearWebSearchKey',
+                      type: 'action',
+                      label: t('panel.config.items.clearWebSearchKey.label', {
+                        provider: searchMeta.name,
+                      }),
+                      description: t(
+                        'panel.config.items.clearWebSearchKey.description',
+                      ),
+                      value: '×',
+                    },
+                  ]
+                : []),
+              {
+                id: 'webSearchMaxResults',
+                type: 'cycle',
+                label: t('panel.config.items.webSearchMaxResults.label'),
+                description: t('panel.config.items.webSearchMaxResults.description'),
+                value: t('panel.config.values.results', {
+                  count: webSearch.maxResults,
+                }),
+                rawValue: webSearch.maxResults,
+                options: maxResultsOptions,
+              },
+            ]
+          : []),
       ],
     },
     {
