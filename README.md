@@ -1,6 +1,18 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="Ragtag" width="720">
+</p>
+
 # Ragtag
 
 Ragtag 是一个终端原生的 AI Coding Agent，使用 [Ink](https://github.com/vadimdemedes/ink)（React for CLI）和 [@inkjs/ui](https://github.com/vadimdemedes/ink-ui) 构建。支持 OpenAI / Anthropic 两种 API 格式、多供应商、多模型、自定义模型 ID、思考深度，以及三种对话输出格式。
+
+> [!WARNING]
+> **请把本仓库当作学习与快速实验的玩具，不要用在高度机密或专业场景。**
+>
+> - 这是一个 AI 编写、AI 维护的实验项目，维护者几乎都是没什么经验的学生。
+> - **正式版也不等于安全**：正式版只做了稳定性检查（能跑、权限模型未退化、测试全绿），**没有做过任何安全性审计**。没有渗透测试，没有威胁建模，没有代码审计报告。
+> - 它可以读写文件、执行终端命令。请自己承担后果：先在无关紧要的目录、无关紧要的机器上试，别让它碰到生产环境、真实密钥、客户数据或你的毕业设计。
+> - 本项目按「现状」提供，不附带任何担保。**如果你因使用它造成任何损失、数据丢失、密钥泄露或业务中断，我们无能为力，也负不了责任。**
 
 ## 项目定位
 
@@ -8,8 +20,11 @@ Ragtag 是一个 **由 AI 从零编写、并由 AI 持续维护** 的实验性�
 
 因此采用一条很离谱但明确的贡献策略：
 
-- 只要不是**恶意代码**（后门、窃取密钥、破坏用户数据等），也不是**与项目无关的代码/广告/垃圾内容**，PR 原则上直接通过
-- 不要求人类风格的完美设计、完备的测试覆盖率或历史包袱兼容
+- **想法不限**：再离谱、再天马行空的脑洞都来者不拒
+- **但必须测试通过**：PR 上 CI 必须绿（`npm test`），红着的一律不合并
+- 拒绝无效代码：不能跑的死代码、半成品桩子、注释掉的脚手架，直接关掉
+- 只要不是**恶意代码**（后门、窃取密钥、破坏用户数据等），也不是**与项目无关的代码/广告/垃圾内容**，且测试通过，PR 原则上直接通过
+- 不要求人类风格的完美设计或历史包袱兼容
 - 允许实验性、激进、甚至“先合了再说”的改动；出问题再让 AI 修
 - 安全边界优先于代码风格：权限、密钥、破坏性操作仍然必须受控
 
@@ -25,22 +40,24 @@ Ragtag 是一个 **由 AI 从零编写、并由 AI 持续维护** 的实验性�
 - **思考深度**：关闭 / 低 / 中 / 高；OpenAI 格式映射为 `reasoning_effort`，Anthropic 格式映射为 `thinking.budget_tokens`
 - **三种输出格式**：标准、扩展、详细
 - **Agent 安全等级**：只读 / 工作区内 / 完全权限，工具集随等级收紧
-- **Agent 工具**：读取 / 写入 / 编辑文件、列出目录、运行终端命令（仅 Agent 模式且目录已信任）
-- **对话持久化**：用户消息、思考、工具调用与结果写入 `.ragtag/history.jsonl`，重启后自动恢复
+- **Agent 工具**：读取 / 写入 / 编辑文件、列出目录、运行终端命令（仅 Agent 模式；命令仅完全权限可用）
+- **对话持久化**：每个会话单独写入 `.ragtag/sessions/<id>.jsonl`，支持多会话历史、重启后恢复、随时切换
+- **多会话管理**：`/new` 开新会话，`/sessions` 切换 / 继续 / 删除历史会话，不再需要手动删历史文件
 - **流式输出**：文本与思考链实时渲染，工具调用与结果以卡片形式展示
-- **面板式设置**：`/config`、`/model`、`/help` 都使用全屏圆角面板
+- **命令补全**：输入 `/` 即出现命令联想，`↑/↓` 选择、`tab` 补全，回车也能直接运行唯一前缀（`/se` → `/sessions`）
+- **面板式设置**：`/config`、`/model`、`/sessions`、`/help` 都使用全屏圆角面板
 
 ## 版本与安装
 
-Ragtag 只有一条代码线 `dev`，但对外发两个通道。**正式版不是另一份代码**，而是通过了验证、在开发版里放熟了的某个提交。
+Ragtag 只有一条代码线 `dev`，但对外发两个通道。**正式版不是另一份代码**，而是通过了发布检查（稳定性检查，不是安全审计）、在开发版里放熟了的某个提交。
 
 | 通道 | 引用 | 说明 |
 | --- | --- | --- |
-| 正式版 | `master` 分支、`v0.2.0` 这样的 tag | 经过验证，日常干活用这个 |
+| 正式版 | `master` 分支、`v0.2.0` 这样的 tag | 相对稳定，适合尝鲜和轻量使用；仍不适用于生产或敏感场景 |
 | 开发版 | `dev` 分支、每周五自动构建 | 走在前头，可能坏，抢先体验用 |
 
 ```bash
-# 正式版（推荐）
+# 正式版（相对稳定）
 git clone -b master https://github.com/Frostcloud226/Ragtag
 cd Ragtag && npm install && npm start
 
@@ -49,7 +66,7 @@ git clone https://github.com/Frostcloud226/Ragtag
 cd Ragtag && npm install && npm start
 ```
 
-启动时横幅显示的版本号取自 `git describe`：`v0.2.0` 是正式版，`v0.2.0-12-g1a2b3c4` 表示正式版之后又有 12 个提交。报问题时把这行贴出来，就能定位到你实际跑的代码。
+启动时横幅显示的版本号取自 `git describe`（去掉开头的 `v`）：例如正式版显示 `0.2.0`；开发版可能是 `0.2.0-12-g1a2b3c4`（正式版之后又有 12 个提交），也可能是每周构建的 `0.3.0-next.20261205`（tag 名，后面可能再带 `-N-g<sha>`）。报问题时把这行贴出来，就能定位到你实际跑的代码。
 
 ## 运行
 
@@ -61,6 +78,7 @@ npm start
 要求 Node.js >= 22。
 
 - `esc` / `ctrl+c` 退出（对话中 `esc` 先取消生成 / 返回首页）
+- 输入框里敲 `/` 触发命令联想，`↑/↓` 选择、`tab` 补全（详见「命令补全」）
 - 启动时进入备用屏幕，退出后恢复原终端内容
 - 终端宽度不足 62 列时切换为紧凑版 Logo
 - 运行测试：`npm test`
@@ -152,10 +170,23 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 - `/model` —— 打开模型选择面板
 - `/mode` —— 重新选择 Agent / 仅聊天模式
 - `/lang` / `/lang zh` / `/lang en` —— 切换界面语言并写入全局配置
-- `/chat` —— 打开当前目录已保存的对话
-- `/clear` —— 清空当前目录的对话历史和上下文
+- `/chat` —— 打开当前会话的对话记录
+- `/new` —— 开始一个新会话，旧会话保留在历史中
+- `/sessions` —— 打开会话列表：`enter` 继续、`d` 删除（按两次确认）、`n` 新建
+- `/clear` —— 清空当前会话的消息（会话本身保留）
 
-普通输入会发送给当前模型；Agent 模式下模型可以调用工具并继续多轮执行，最多 12 轮工具调用。
+普通输入会发送给当前模型；Agent 模式下模型可以调用工具并持续多轮执行，工具轮数不设上限，直到模型不再调用工具或按 esc 取消。
+
+### 命令补全
+
+输入框里敲 `/` 就会弹出命令列表，行为接近 shell / Claude Code：
+
+- 继续输入即过滤：前缀优先，其次包含匹配，最后是字符顺序匹配（`/sessns` 也能命中 `/sessions`）
+- `↑` / `↓` 在候选项中移动，`tab` 把选中项补全进输入框
+- `/lang ` 这类带参数的命令会继续提示可选值（`en` / `zh`），`tab` 补全为 `/lang en`
+- 直接按 enter 也能工作：唯一前缀会被自动展开，`/se` 等同 `/sessions`，`/lang e` 等同 `/lang en`；无法确定或不认识时按原样处理并提示未知命令
+
+匹配规则在 `src/commands.js`，纯函数、可单独测试；渲染见 `src/components/PromptInput.js`。
 
 ## 配置文件
 
@@ -204,10 +235,15 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 
 ```
 <project>/.ragtag/
-├── config.json     # 项目元数据
-├── history.jsonl   # 用户消息、助手回复、思考与工具调用记录
-└── .gitignore      # 默认忽略 history.jsonl
+├── config.json            # 项目元数据：模型覆盖、当前会话
+├── sessions/              # 每个会话一个 JSONL 文件
+│   ├── 20260101-101500-a1b2c3.jsonl
+│   └── 20260102-093000-d4e5f6.jsonl
+├── history.jsonl          # 旧版单会话记录，仅用于自动迁移
+└── .gitignore             # 默认忽略会话与历史文件
 ```
+
+`config.json` 里的 `currentSession` 记录当前会话 id。启动时如果该会话有内容，会直接恢复并进入对话；旧版本的 `history.jsonl` 会在首次启动时自动迁移成一个会话，原文件重命名为 `history.jsonl.legacy`。
 
 ## 工具与权限
 
@@ -229,26 +265,30 @@ Doubao、Xiaomi 等端点相关的模型名差异较大，可先用 `/model` 刷
 
 ## 持久化
 
-- 用户消息在发送时立即写入 `.ragtag/history.jsonl`
+- 用户消息在发送时立即写入当前会话文件 `.ragtag/sessions/<id>.jsonl`
 - 每轮助手回复（包含思考、工具调用和结果）完成后写入
-- 启动时如果检测到历史记录，会直接打开上次对话并恢复上下文
-- `/chat` 可重新打开历史，`/clear` 会清空当前目录的对话与上下文
+- 启动时如果当前会话有历史记录，会直接打开并恢复上下文
+- `/new` 新建会话，`/sessions` 切换或删除历史会话，`/clear` 清空当前会话消息
+- 会话文件按目录隔离，同一个目录可以有任意多个会话
 
 ## 目录结构
 
 ```
+assets/logo.svg                # 由 Header 的 WORDMARK 生成的矢量 Logo
 index.js                       # CLI 入口，渲染 <App />
 src/App.js                     # 首页 / 对话 / 面板状态、Agent 循环、持久化、命令分发
 src/config.js                  # 应用名、版本、cwd 美化
 src/theme.js                   # 配色与 Logo 渐变色
+src/commands.js                # / 命令注册表、联想匹配与回车前展开
 src/components/Header.js       # 渐变大字 Logo + 品牌行
-src/components/PromptInput.js  # 圆角输入框
+src/components/PromptInput.js  # 圆角输入框 + 命令联想列表
 src/components/Footer.js       # 底部命令提示
 src/components/Transcript.js   # 对话视口（预换行 + 滚动）
 src/panels/Panel.js            # 通用圆角面板框架
 src/panels/StaticPanel.js      # 只读面板（/help）
 src/panels/SettingsPanel.js    # 设置面板（/config）
 src/panels/ModelPanel.js       # 模型选择面板（/model）
+src/panels/SessionPanel.js     # 会话列表面板（/sessions）
 src/panels/content.js          # 帮助内容与面板行扁平化
 src/panels/settings.js         # 设置项构建
 src/ai/client.js               # OpenAI / Anthropic 流式客户端
@@ -262,7 +302,7 @@ src/output/format.js           # 三种输出格式的纯函数渲染
 src/onboarding/Onboarding.js   # 模式选择 / 目录信任引导
 src/settings/paths.js          # 全局 / 项目配置路径
 src/settings/globalConfig.js   # 全局配置、供应商、模型、输出格式、目录权限
-src/settings/projectConfig.js  # 项目目录、历史记录读写/清空、模型覆盖 API
+src/settings/projectConfig.js  # 项目目录、多会话读写/切换/删除、模型覆盖 API
 src/i18n/index.js              # 语言检测与翻译
 src/locales/en.js              # 英文文案
 src/locales/zh-CN.js           # 简体中文文案
@@ -289,4 +329,5 @@ src/test/*.test.js             # 单元测试
 
 - 仅聊天模式下的搜索工具
 - 更细粒度的工具确认（写入 / 命令执行前询问）
+- 会话重命名、搜索与跨目录浏览
 - 多模态输入、附件和图片
