@@ -1,0 +1,318 @@
+export default {
+  name: '简体中文',
+
+  tagline: '运行在终端里的开源编程 Agent。',
+  welcome: ({ username }) => `欢迎回来，${username}。`,
+  meta: {
+    cwd: '目录',
+    model: '模型',
+    mode: '模式',
+  },
+  mode: {
+    agent: 'Agent 模式',
+    chat: '仅聊天',
+    trusted: '已信任',
+    searchOnly: '仅可搜索',
+  },
+  permission: {
+    readonly: '只读',
+    workspace: '工作区内',
+    full: '完全权限',
+  },
+  status: {
+    notConnected: '未连接',
+    ready: '就绪',
+    missingKey: '未设置 API Key',
+    noModel: '未选择模型',
+  },
+  placeholder: '试试「解释一下这个代码库」',
+
+  footer: {
+    help: '帮助',
+    config: '设置',
+    model: '模型',
+    mode: '模式',
+    language: '语言',
+    exit: 'esc / ctrl+c 退出',
+  },
+
+  panel: {
+    scrollHint: '↑/↓ 滚动 · esc 或 q 关闭',
+    help: {
+      title: '帮助',
+      subtitle: '命令、快捷键与面板操作说明。',
+      sections: {
+        commands: '命令',
+        shortcuts: '快捷键',
+      },
+      commands: {
+        help: {
+          usage: '/help',
+          description: '打开此帮助面板。',
+        },
+        config: {
+          usage: '/config',
+          description: '打开设置，管理供应商、模型和输出格式。',
+        },
+        mode: {
+          usage: '/mode',
+          description: '为当前目录切换 Agent 模式 / 仅聊天模式。',
+        },
+        lang: {
+          usage: '/lang [en|zh]',
+          description: '切换界面语言，并写入全局配置。',
+        },
+        model: {
+          usage: '/model',
+          description: '为当前供应商选择模型。',
+        },
+        chat: {
+          usage: '/chat',
+          description: '打开此目录已保存的对话。',
+        },
+        clear: {
+          usage: '/clear',
+          description: '清空当前对话和此目录的历史记录。',
+        },
+      },
+      shortcuts: {
+        escape: {
+          keys: 'esc',
+          description: '关闭面板或取消对话框；在首页则退出应用。',
+        },
+        ctrlC: {
+          keys: 'ctrl+c',
+          description: '随时退出 Ragtag。',
+        },
+        arrows: {
+          keys: '↑ / ↓',
+          description: '滚动面板，或在选项中移动。',
+        },
+        enter: {
+          keys: 'enter',
+          description: '确认当前选中的选项。',
+        },
+      },
+    },
+    config: {
+      title: '设置',
+      sections: {
+        general: '通用',
+        model: '模型服务',
+        directory: '当前目录',
+        files: '配置文件',
+      },
+      items: {
+        language: {
+          label: '语言',
+          description: '界面语言。修改后会保存到全局配置。',
+        },
+        outputFormat: {
+          label: '输出格式',
+          description: '选择对话显示的信息量：标准、扩展或详细。',
+        },
+        providerName: {
+          label: '供应商名称',
+          description: '当前供应商的显示名称。',
+          editHint: '输入供应商名称后按 enter。esc 取消。',
+          editFooter: 'enter 保存 · esc 取消',
+        },
+        model: {
+          label: '模型',
+          description: '为当前供应商选择模型。打开模型列表，也支持自定义模型 ID。',
+        },
+        thinking: {
+          label: '思考深度',
+          description:
+            '推理深度。OpenAI 格式会发送 reasoning_effort，Anthropic 格式会发送 thinking 预算。',
+        },
+        provider: {
+          label: '供应商',
+          description: '当前供应商。每个供应商分别保存接口地址、Key、格式和模型。',
+        },
+        providerFormat: {
+          label: '接口格式',
+          description: '当前供应商使用的 API 协议格式。',
+        },
+        baseUrl: {
+          label: 'Base URL',
+          description: 'OpenAI 或 Anthropic 兼容的 API 地址，包含 /v1。',
+          editHint: '输入 Base URL 后按 enter。esc 取消。',
+          editFooter: 'enter 保存 · esc 取消',
+        },
+        apiKey: {
+          label: 'API Key',
+          description:
+            '保存在本机 ~/.ragtag/config.json（权限 0600）。留空则保持当前 Key 不变。',
+          editHint: '粘贴 API Key 后按 enter。留空保持当前 Key。esc 取消。',
+          editFooter: 'enter 保存 · esc 取消 · 留空保持当前 Key',
+          placeholder: '粘贴 API Key',
+        },
+        clearApiKey: {
+          label: '清除 API Key',
+          description: '删除当前供应商已保存的 API Key。',
+        },
+        addProvider: {
+          label: '添加供应商',
+          description: '新建一个 OpenAI 格式的供应商，然后修改它的 Base URL 和 API Key。',
+        },
+        permission: {
+          label: '权限',
+          description:
+            'Agent 模式在此目录的权限：只读、仅工作区内读写，或完全文件系统与终端权限。',
+        },
+        mode: {
+          label: '模式',
+          description: '当前目录的 Agent / 仅聊天模式。按 enter 打开模式与信任确认。',
+        },
+      },
+      labels: {
+        globalFile: '全局',
+        projectFile: '项目',
+      },
+      values: {
+        standard: '标准',
+        expanded: '扩展',
+        detailed: '详细',
+        off: '关闭',
+        low: '低',
+        medium: '中',
+        high: '高',
+        formatOpenAI: 'OpenAI 格式',
+        formatAnthropic: 'Anthropic 格式',
+        notSet: '未设置',
+        apiKeySet: '已设置 ••••••••',
+      },
+      status: {
+        saved: '已保存',
+        saveFailed: '保存失败',
+      },
+      hints: '↑/↓ 选择 · enter 编辑 · ←/→ 修改 · esc 关闭',
+    },
+    models: {
+      title: '选择模型',
+      subtitle: ({ provider }) => `供应商：${provider}`,
+      loading: '正在获取模型列表…',
+      empty: '没有获取到模型。按 r 刷新，或按 c 输入自定义模型。',
+      error: ({ message }) => `获取模型失败：${message}`,
+      noKey: '请先为该供应商设置 API Key。',
+      custom: '自定义模型…',
+      customHint: '输入模型 ID 后按 enter 添加并使用。esc 取消。',
+      customPlaceholder: '例如 gpt-4.1',
+      current: '当前',
+      refresh: '刷新',
+      hints: '↑/↓ 选择 · enter 使用 · r 刷新 · c 自定义 · esc 返回',
+      count: ({ count }) => `${count} 个模型`,
+    },
+  },
+
+  output: {
+    thinking: '思考中',
+    tools: {
+      writeFile: '写入文件',
+      editFile: '编辑文件',
+      readFile: '读取文件',
+      listFiles: '列出文件',
+      runCommand: '终端',
+    },
+    running: '运行中…',
+    linesChanged: ({ added, removed }) => `+${added} 行 -${removed} 行`,
+    linesRead: ({ count }) => `${count} 行`,
+    items: ({ count }) => `${count} 项`,
+    exitCode: ({ code }) => `Exit Code: ${code}`,
+    exited: '退出',
+    failed: '异常退出',
+    failedWith: ({ message }) => `失败：${message}`,
+    done: '完成',
+    duration: '耗时',
+    args: {
+      path: '路径',
+      command: '命令',
+      cwd: '目录',
+      depth: '深度',
+      offset: '起始行',
+      limit: '行数',
+      content: '内容',
+    },
+    tokens: ({ input, output }) => `tokens：${input} 输入 / ${output} 输出`,
+  },
+
+  chat: {
+    placeholder: '给模型发消息…',
+    runningPlaceholder: '生成中… esc 取消',
+    missingKey: '请先在 /config 中设置 API Key。',
+    missingModel: '请先在 /config 中选择模型。',
+    error: ({ message }) => `请求失败：${message}`,
+    cancelled: '已取消生成。',
+    maxRounds: '已达到工具调用轮数上限，生成已停止。',
+    footer: 'esc 返回 · PgUp/PgDn 滚动',
+    session: ({ provider, model }) => `${provider} · ${model}`,
+  },
+
+  notices: {
+    stub: 'Agent 尚未接入 —— 目前只是首页 UI。',
+    languageChanged: ({ language }) => `已切换语言：${language}。`,
+    languageSaveFailed: '语言已在本会话切换，但无法写入 ~/.ragtag/config.json。',
+    unknownLocale: ({ value }) => `不支持的语言「${value}」。可用：/lang en 或 /lang zh。`,
+    unknownCommand: ({ command }) => `未知命令 ${command}。试试 /help。`,
+    cleared: '对话历史已清空。',
+    noHistory: '此目录还没有保存的对话。',
+  },
+
+  onboarding: {
+    mode: {
+      title: '你想以哪种方式开始？',
+      subtitle: '为当前目录选择一种模式，之后可以用 /mode 修改。',
+      agent: {
+        label: 'Agent 模式',
+        description: '可读取此目录中的文件、运行命令并使用工具。',
+      },
+      chat: {
+        label: '仅聊天',
+        description: '像 C 端 App 一样聊天。仅可使用搜索工具，无法访问文件或终端。',
+      },
+    },
+    trust: {
+      title: '是否信任此目录？',
+      pathLabel: '目录',
+      description:
+        'Agent 模式可以在这里读取和修改文件、运行命令。请只信任你了解内容的目录。',
+      yes: {
+        label: '是，我信任此目录',
+        description: '为此目录启用 Agent 模式。',
+      },
+      no: {
+        label: '否，改用仅聊天模式',
+        description: '不使用文件、终端等工具，仅可搜索和聊天。',
+      },
+    },
+    permission: {
+      title: 'Agent 权限',
+      subtitle: '选择 Agent 在此目录可以做什么。',
+      readonly: {
+        label: '只读',
+        description: '可以读取和列出文件；不能写入、编辑或运行命令。',
+      },
+      workspace: {
+        label: '工作区内',
+        description: '可以在当前目录内读取、写入和编辑文件；不能运行终端命令或访问目录外路径。',
+      },
+      full: {
+        label: '完全权限',
+        description: '可以读写任意路径并运行终端命令。仅用于你完全信任的项目。',
+      },
+    },
+    hints: {
+      mode: '↑/↓ 选择 · enter 确认 · esc 取消',
+      trust: '↑/↓ 选择 · enter 确认 · esc 返回',
+      permission: '↑/↓ 选择 · enter 确认 · esc 返回',
+    },
+    ready: {
+      agent: 'Agent 模式已启用 —— 已信任此目录。',
+      agentPermission: ({ permission }) => `Agent 模式已启用 —— ${permission}。`,
+      chat: '仅聊天模式已启用 —— 仅可使用搜索工具。',
+    },
+    saveFailed: '无法保存选择，本次会话仍会生效。',
+    projectFailed: '模式已保存，但无法在此目录创建 .ragtag。',
+  },
+};

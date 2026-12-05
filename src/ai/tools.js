@@ -1,0 +1,354 @@
+import { exec } from 'node:child_process';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, relative, resolve, sep } from 'node:path';
+import { PERMISSIONS } from '../settings/globalConfig.js';
+
+const MAX_TEXT = 30000;
+const DEFAULT_TIMEOUT_MS = 120000;
+
+export const TOOL_DEFINITIONS = [
+  {
+    name: 'read_file',
+    description:
+      'Read a UTF-8 text file inside the current working directory. Use offset/limit to read a slice of large files.',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Path relative to the working directory.' },
+        offset: { type: 'integer', description: '1-based first line to read.' },
+        limit: { type: 'integer', description: 'Maximum number of lines to read.' },
+      },
+      required: ['path'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'write_file',
+    description:
+      'Create or overwrite a text file inside the working directory. Parent directories are created automatically.',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Path relative to the working directory.' },
+        content: { type: 'string', description: 'Full file content to write.' },
+      },
+      required: ['path', 'content'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'edit_file',
+    description:
+      'Replace one exact string in a text file. Fails when old_string is missing or appears more than once.',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Path relative to the working directory.' },
+        old_string: { type: 'string', description: 'Exact text to replace.' },
+        new_string: { type: 'string', description: 'Replacement text.' },
+      },
+      required: ['path', 'old_string', 'new_string'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_files',
+    description:
+      'List files and directories inside the working directory. Useful before reading or editing.',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Directory relative to the working directory.' },
+        depth: { type: 'integer', description: 'How many levels to list (default 2).' },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'run_command',
+    description:
+      'Run a shell command in the working directory and return stdout, stderr and the exit code.',
+    parameters: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'Shell command to run.' },
+        cwd: { type: 'string', description: 'Optional working directory relative to the project.' },
+      },
+      required: ['command'],
+      additionalProperties: false,
+    },
+  },
+];
+
+const READ_TOOLS = ['read_file', 'list_files'];
+const WORKSPACE_TOOLS = [...READ_TOOLS, 'write_file', 'edit_file'];
+const FULL_TOOLS = [...WORKSPACE_TOOLS, 'run_command'];
+
+export function toolsForPermission(permission) {
+  if (permission === PERMISSIONS.FULL) return TOOL_DEFINITIONS;
+  if (permission === PERMISSIONS.READ_ONLY) {
+    return TOOL_DEFINITIONS.filter(tool => READ_TOOLS.includes(tool.name));
+  }
+  return TOOL_DEFINITIONS.filter(tool => WORKSPACE_TOOLS.includes(tool.name));
+}
+
+function allowedToolNames(permission) {
+  return toolsForPermission(permission).map(tool => tool.name);
+}
+
+function clamp(value, max = MAX_TEXT) {
+  const text = String(value ?? '');
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}\n… truncated (${text.length} chars total)`;
+}
+
+function insideRoot(root, path) {
+  const target = resolve(root, path || '.');
+  const base = resolve(root);
+
+  if (target !== base && !target.startsWith(`${base}${sep}`)) {
+    throw new Error(`Path escapes the working directory: ${path}`);
+  }
+
+  return target;
+}
+
+function resolvePath(root, path, allowOutside) {
+  return allowOutside ? resolve(root, path || '.') : insideRoot(root, path);
+}
+
+function lineCount(text) {
+  if (!text) return 0;
+  return text.split('\n').length;
+}
+
+function diffStats(oldText, newText) {
+  const before = oldText ? oldText.split('\n') : [];
+  const after = newText ? newText.split('\n') : [];
+  let added = 0;
+  let removed = 0;
+
+  for (let index = 0; index < Math.max(before.length, after.length); index += 1) {
+    if (before[index] === after[index]) continue;
+    if (before[index] !== undefined) removed += 1;
+    if (after[index] !== undefined) added += 1;
+  }
+
+  return { added, removed };
+}
+
+function result(ok, output, context, meta = {}) {
+  return { ok, output: clamp(output), context: clamp(context), meta };
+}
+
+async function readFileTool(root, args, allowOutside) {
+  const target = resolvePath(root, args.path, allowOutside);
+  const text = await readFile(target, 'utf8');
+  const lines = text.split('\n');
+  const offset = Math.max(1, Number(args.offset) || 1);
+  const limit = Math.max(1, Number(args.limit) || lines.length);
+  const slice = lines.slice(offset - 1, offset - 1 + limit).join('\n');
+
+  return result(
+    true,
+    slice,
+    `File: ${relative(root, target)}\nLines: ${offset}-${offset + lineCount(slice) - 1} of ${lines.length}\n\n${slice}`,
+    { path: relative(root, target), lines: lineCount(slice), totalLines: lines.length },
+  );
+}
+
+async function writeFileTool(root, args, allowOutside) {
+  const target = resolvePath(root, args.path, allowOutside);
+  let before = '';
+
+  try {
+    before = await readFile(target, 'utf8');
+  } catch {
+    before = '';
+  }
+
+  const content = String(args.content ?? '');
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, content, 'utf8');
+
+  const { added, removed } = diffStats(before, content);
+  return result(
+    true,
+    `+${added} lines -${removed} lines`,
+    `Wrote ${relative(root, target)} (+${added} lines, -${removed} lines)`,
+    {
+      kind: 'write',
+      path: relative(root, target),
+      added,
+      removed,
+      lines: lineCount(content),
+    },
+  );
+}
+
+async function editFileTool(root, args, allowOutside) {
+  const target = resolvePath(root, args.path, allowOutside);
+  const before = await readFile(target, 'utf8');
+  const oldString = String(args.old_string ?? '');
+  const newString = String(args.new_string ?? '');
+
+  if (!oldString) throw new Error('old_string must not be empty');
+
+  const first = before.indexOf(oldString);
+  if (first === -1) throw new Error('old_string was not found in the file');
+  if (before.indexOf(oldString, first + 1) !== -1) {
+    throw new Error('old_string appears more than once; provide a larger unique snippet');
+  }
+
+  const after = before.slice(0, first) + newString + before.slice(first + oldString.length);
+  await writeFile(target, after, 'utf8');
+
+  const { added, removed } = diffStats(before, after);
+  return result(
+    true,
+    `+${added} lines -${removed} lines`,
+    `Edited ${relative(root, target)} (+${added} lines, -${removed} lines)`,
+    { kind: 'edit', path: relative(root, target), added, removed },
+  );
+}
+
+async function listFilesTool(root, args, allowOutside) {
+  const start = resolvePath(root, args.path ?? '.', allowOutside);
+  const depth = Math.max(1, Math.min(6, Number(args.depth) || 2));
+  const entries = [];
+
+  async function walk(directory, level) {
+    const children = await readdir(directory, { withFileTypes: true });
+    children.sort((left, right) => left.name.localeCompare(right.name));
+
+    for (const child of children) {
+      if (child.name === 'node_modules' || child.name === '.git') continue;
+
+      const full = resolve(directory, child.name);
+      const rel = relative(root, full) || '.';
+      entries.push(`${child.isDirectory() ? 'dir ' : 'file'} ${rel}`);
+
+      if (child.isDirectory() && level < depth) {
+        await walk(full, level + 1);
+      }
+    }
+  }
+
+  await walk(start, 1);
+  return result(true, entries.join('\n'), entries.join('\n'), {
+    kind: 'list',
+    path: relative(root, start) || '.',
+    count: entries.length,
+  });
+}
+
+function runCommandTool(
+  root,
+  args,
+  { timeoutMs = DEFAULT_TIMEOUT_MS, signal, allowOutside = false } = {},
+) {
+  const command = String(args.command ?? '').trim();
+  if (!command) return Promise.reject(new Error('command must not be empty'));
+
+  const cwd = args.cwd ? resolvePath(root, args.cwd, allowOutside) : root;
+  const startedAt = Date.now();
+
+  return new Promise(resolvePromise => {
+    const child = exec(
+      command,
+      {
+        cwd,
+        timeout: timeoutMs,
+        maxBuffer: 4 * 1024 * 1024,
+        signal,
+        env: process.env,
+      },
+      (error, stdout, stderr) => {
+        const exitCode =
+          typeof error?.code === 'number' ? error.code : error ? 1 : 0;
+        const durationMs = Date.now() - startedAt;
+        const output = [stdout, stderr].filter(Boolean).join('\n');
+
+        resolvePromise(
+          result(
+            exitCode === 0,
+            output || (exitCode === 0 ? '(no output)' : '(no output)'),
+            [
+              `Command: ${command}`,
+              `Exit code: ${exitCode}`,
+              stdout ? `stdout:\n${stdout}` : '',
+              stderr ? `stderr:\n${stderr}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            {
+              kind: 'command',
+              command,
+              cwd: relative(root, cwd) || '.',
+              exitCode,
+              stdout: clamp(stdout),
+              stderr: clamp(stderr),
+              durationMs,
+            },
+          ),
+        );
+      },
+    );
+
+    if (signal) {
+      signal.addEventListener('abort', () => {
+        child.kill('SIGTERM');
+      });
+    }
+  });
+}
+
+function getTool(name) {
+  return TOOL_DEFINITIONS.find(tool => tool.name === name) ?? null;
+}
+
+export function toolsForSession({ mode, trusted, permission = PERMISSIONS.WORKSPACE }) {
+  return mode === 'agent' && trusted ? toolsForPermission(permission) : [];
+}
+
+/** Execute one tool call. Errors are returned instead of thrown for the agent. */
+export async function executeTool(name, args, options = {}) {
+  const root = options.cwd ?? process.cwd();
+  const permission = options.permission ?? PERMISSIONS.WORKSPACE;
+  const tool = getTool(name);
+
+  if (!tool) {
+    return result(false, `Unknown tool: ${name}`, `Unknown tool: ${name}`, { kind: 'unknown' });
+  }
+
+  if (!allowedToolNames(permission).includes(name)) {
+    return result(
+      false,
+      `Tool ${name} is not allowed at permission level ${permission}`,
+      `Error: tool ${name} is not allowed at permission level ${permission}`,
+      { kind: 'permission' },
+    );
+  }
+
+  const allowOutside = permission === PERMISSIONS.FULL;
+
+  try {
+    switch (name) {
+      case 'read_file':
+        return await readFileTool(root, args ?? {}, allowOutside);
+      case 'write_file':
+        return await writeFileTool(root, args ?? {}, allowOutside);
+      case 'edit_file':
+        return await editFileTool(root, args ?? {}, allowOutside);
+      case 'list_files':
+        return await listFilesTool(root, args ?? {}, allowOutside);
+      case 'run_command':
+        return await runCommandTool(root, args ?? {}, { ...options, allowOutside });
+      default:
+        return result(false, `Unsupported tool: ${name}`, `Unsupported tool: ${name}`);
+    }
+  } catch (error) {
+    return result(false, error.message, `Error: ${error.message}`, { kind: 'error' });
+  }
+}

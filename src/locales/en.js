@@ -1,0 +1,325 @@
+export default {
+  name: 'English',
+
+  tagline: 'An open-source coding agent that lives in your terminal.',
+  welcome: ({ username }) => `Welcome back, ${username}.`,
+  meta: {
+    cwd: 'cwd',
+    model: 'model',
+    mode: 'mode',
+  },
+  mode: {
+    agent: 'Agent mode',
+    chat: 'Chat only',
+    trusted: 'trusted',
+    searchOnly: 'search only',
+  },
+  permission: {
+    readonly: 'Read only',
+    workspace: 'Workspace only',
+    full: 'Full access',
+  },
+  status: {
+    notConnected: 'not connected',
+    ready: 'ready',
+    missingKey: 'API key not set',
+    noModel: 'no model selected',
+  },
+  placeholder: 'Try "explain this codebase"',
+
+  footer: {
+    help: 'help',
+    config: 'settings',
+    model: 'model',
+    mode: 'mode',
+    language: 'language',
+    exit: 'esc / ctrl+c to exit',
+  },
+
+  panel: {
+    scrollHint: '↑/↓ scroll · esc or q close',
+    help: {
+      title: 'Help',
+      subtitle: 'Commands, shortcuts, and how the panels work.',
+      sections: {
+        commands: 'Commands',
+        shortcuts: 'Shortcuts',
+      },
+      commands: {
+        help: {
+          usage: '/help',
+          description: 'Open this help panel.',
+        },
+        config: {
+          usage: '/config',
+          description: 'Open settings, providers and models.',
+        },
+        mode: {
+          usage: '/mode',
+          description: 'Switch Agent / chat-only mode for this directory.',
+        },
+        lang: {
+          usage: '/lang [en|zh]',
+          description: 'Switch the interface language and save it globally.',
+        },
+        model: {
+          usage: '/model',
+          description: 'Choose a model for the active provider.',
+        },
+        chat: {
+          usage: '/chat',
+          description: 'Open the restored conversation for this directory.',
+        },
+        clear: {
+          usage: '/clear',
+          description: 'Clear the conversation and this project\'s history.',
+        },
+      },
+      shortcuts: {
+        escape: {
+          keys: 'esc',
+          description: 'Close a panel or cancel a dialog; exit from the home screen.',
+        },
+        ctrlC: {
+          keys: 'ctrl+c',
+          description: 'Exit Ragtag at any time.',
+        },
+        arrows: {
+          keys: '↑ / ↓',
+          description: 'Scroll a panel or move through options.',
+        },
+        enter: {
+          keys: 'enter',
+          description: 'Confirm the highlighted option.',
+        },
+      },
+    },
+    config: {
+      title: 'Settings',
+      sections: {
+        general: 'General',
+        model: 'Model service',
+        directory: 'This directory',
+        files: 'Config files',
+      },
+      items: {
+        language: {
+          label: 'Language',
+          description: 'Interface language. The choice is saved to the global config.',
+        },
+        outputFormat: {
+          label: 'Output format',
+          description: 'Choose how much detail the conversation shows.',
+        },
+        providerName: {
+          label: 'Provider name',
+          description: 'Display name for the active provider.',
+          editHint: 'Type a provider name and press enter. esc cancels.',
+          editFooter: 'enter save · esc cancel',
+        },
+        model: {
+          label: 'Model',
+          description:
+            'Choose a model for the active provider. Opens the model list; custom model ids are supported.',
+        },
+        thinking: {
+          label: 'Thinking',
+          description:
+            'Reasoning depth. OpenAI-format providers receive reasoning_effort; Anthropic-format providers receive a thinking budget.',
+        },
+        provider: {
+          label: 'Provider',
+          description:
+            'Active model provider. Each provider keeps its own endpoint, key, format and model.',
+        },
+        providerFormat: {
+          label: 'API format',
+          description: 'Wire format used by the active provider.',
+        },
+        baseUrl: {
+          label: 'Base URL',
+          description: 'OpenAI- or Anthropic-compatible API base URL, including /v1.',
+          editHint: 'Type a base URL and press enter. esc cancels.',
+          editFooter: 'enter save · esc cancel',
+        },
+        apiKey: {
+          label: 'API key',
+          description:
+            'Stored locally in ~/.ragtag/config.json with mode 0600. Leave empty to keep the current key.',
+          editHint:
+            'Paste the API key and press enter. Leave empty to keep the current key. esc cancels.',
+          editFooter: 'enter save · esc cancel · empty keeps current key',
+          placeholder: 'paste API key',
+        },
+        clearApiKey: {
+          label: 'Clear API key',
+          description: 'Remove the stored API key for the active provider.',
+        },
+        addProvider: {
+          label: 'Add provider',
+          description: 'Create another OpenAI-format provider, then edit its Base URL and API key.',
+        },
+        permission: {
+          label: 'Permission',
+          description:
+            'What Agent mode may do here: read only, read/write inside the workspace, or full filesystem and shell access.',
+        },
+        mode: {
+          label: 'Mode',
+          description:
+            'Agent or chat-only mode for this directory. Press enter to open the mode and trust dialog.',
+        },
+      },
+      labels: {
+        globalFile: 'Global',
+        projectFile: 'Project',
+      },
+      values: {
+        standard: 'standard',
+        expanded: 'expanded',
+        detailed: 'detailed',
+        off: 'off',
+        low: 'low',
+        medium: 'medium',
+        high: 'high',
+        formatOpenAI: 'OpenAI format',
+        formatAnthropic: 'Anthropic format',
+        notSet: 'not set',
+        apiKeySet: 'set ••••••••',
+      },
+      status: {
+        saved: 'saved',
+        saveFailed: 'could not save',
+      },
+      hints: '↑/↓ select · enter edit · ←/→ change · esc close',
+    },
+    models: {
+      title: 'Select model',
+      subtitle: ({ provider }) => `Provider: ${provider}`,
+      loading: 'Fetching models…',
+      empty: 'No models returned. Press r to refresh or c to enter a custom model.',
+      error: ({ message }) => `Could not fetch models: ${message}`,
+      noKey: 'Set an API key for this provider before fetching models.',
+      custom: 'Custom model…',
+      customHint: 'Type a model id and press enter to add and use it. esc cancels.',
+      customPlaceholder: 'e.g. gpt-4.1',
+      current: 'current',
+      refresh: 'refresh',
+      hints: '↑/↓ select · enter use · r refresh · c custom · esc back',
+      count: ({ count }) => `${count} models`,
+    },
+  },
+
+  output: {
+    thinking: 'Thinking',
+    tools: {
+      writeFile: 'Write file',
+      editFile: 'Edit file',
+      readFile: 'Read file',
+      listFiles: 'List files',
+      runCommand: 'Terminal',
+    },
+    running: 'running…',
+    linesChanged: ({ added, removed }) => `+${added} lines -${removed} lines`,
+    linesRead: ({ count }) => `${count} lines`,
+    items: ({ count }) => `${count} items`,
+    exitCode: ({ code }) => `Exit Code: ${code}`,
+    exited: 'Exited',
+    failed: 'Failed',
+    failedWith: ({ message }) => `failed: ${message}`,
+    done: 'done',
+    duration: 'duration',
+    args: {
+      path: 'path',
+      command: 'command',
+      cwd: 'cwd',
+      depth: 'depth',
+      offset: 'offset',
+      limit: 'limit',
+      content: 'content',
+    },
+    tokens: ({ input, output }) => `tokens: ${input} in / ${output} out`,
+  },
+
+  chat: {
+    placeholder: 'Message the model…',
+    runningPlaceholder: 'Generating… esc cancels',
+    missingKey: 'Set an API key in /config before sending a message.',
+    missingModel: 'Choose a model in /config before sending a message.',
+    error: ({ message }) => `Request failed: ${message}`,
+    cancelled: 'Generation cancelled.',
+    maxRounds: 'Stopped after reaching the maximum number of tool rounds.',
+    footer: 'esc back · PgUp/PgDn scroll',
+    session: ({ provider, model }) => `${provider} · ${model}`,
+  },
+
+  notices: {
+    stub: 'Agent loop is not connected yet — this is just the home screen.',
+    languageChanged: ({ language }) => `Language switched to ${language}.`,
+    languageSaveFailed:
+      'Language switched for this session, but could not be saved to ~/.ragtag/config.json.',
+    unknownLocale: ({ value }) => `Unknown language "${value}". Try /lang en or /lang zh.`,
+    unknownCommand: ({ command }) => `Unknown command ${command}. Try /help.`,
+    cleared: 'Conversation history cleared.',
+    noHistory: 'No saved conversation for this directory yet.',
+  },
+
+  onboarding: {
+    mode: {
+      title: 'How would you like to work?',
+      subtitle: 'Pick a mode for this directory. You can change it later with /mode.',
+      agent: {
+        label: 'Agent mode',
+        description: 'Read files, run commands, and use tools in this directory.',
+      },
+      chat: {
+        label: 'Chat only',
+        description: 'Chat like a consumer app. Search only — no file or shell access.',
+      },
+    },
+    trust: {
+      title: 'Do you trust this directory?',
+      pathLabel: 'directory',
+      description:
+        'Agent mode can read and edit files and run commands here. Only trust directories whose contents you know.',
+      yes: {
+        label: 'Yes, I trust this directory',
+        description: 'Enable Agent mode for this directory.',
+      },
+      no: {
+        label: 'No, continue in chat-only mode',
+        description: 'Chat without file, shell, or other tools. Search only.',
+      },
+    },
+    permission: {
+      title: 'Agent permissions',
+      subtitle: 'Choose what the agent may do in this directory.',
+      readonly: {
+        label: 'Read only',
+        description: 'Read and list files. No writes, edits or shell commands.',
+      },
+      workspace: {
+        label: 'Workspace only',
+        description:
+          'Read, write and edit files inside this directory. No shell commands or paths outside it.',
+      },
+      full: {
+        label: 'Full access',
+        description:
+          'Read/write anywhere and run shell commands. Only use it for projects you completely trust.',
+      },
+    },
+    hints: {
+      mode: '↑/↓ select · enter confirm · esc cancel',
+      trust: '↑/↓ select · enter confirm · esc back',
+      permission: '↑/↓ select · enter confirm · esc back',
+    },
+    ready: {
+      agent: 'Agent mode enabled — this directory is trusted.',
+      agentPermission: ({ permission }) => `Agent mode enabled — ${permission}.`,
+      chat: 'Chat-only mode enabled — search only, no other tools.',
+    },
+    saveFailed: 'Could not save your choice; it only applies to this session.',
+    projectFailed: 'Mode saved, but could not create the .ragtag directory here.',
+  },
+};

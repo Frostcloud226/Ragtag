@@ -1,0 +1,26 @@
+{
+  "name": "ragtag",
+  "version": "0.1.0",
+  "description": "Ragtag — a terminal-native AI coding agent, written and maintained by AI. Ink-powered home screen.",
+  "type": "module",
+  "main": "index.js",
+  "bin": {
+    "ragtag": "./index.js"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --test src/test/*.test.js"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@inkjs/ui": "^2.0.0",
+    "ink": "^8.0.0",
+    "react": "^19.3.1",
+    "string-width": "^8.3.0",
+    "wrap-ansi": "^10.0.2"
+  }
+}
