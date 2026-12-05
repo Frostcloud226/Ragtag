@@ -1,0 +1,80 @@
+name: Weekly build
+
+# Friday 12:00 UTC = Friday 20:00 Asia/Shanghai.
+# The build always publishes, even when tests are red: `dev` is allowed to be
+# broken, and the release gate skips unhealthy builds later. Publishing anyway
+# keeps the Friday cadence from becoming pressure to keep `dev` green.
+on:
+  schedule:
+    - cron: '0 12 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Test
+        id: test
+        continue-on-error: true
+        run: npm test
+
+      - name: Compute tag
+        id: tag
+        run: |
+          set -euo pipefail
+          # Latest stable tag, ignoring anything that carries a prerelease suffix.
+          last_stable=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' 2>/dev/null || echo 'v0.1.0')
+          major=$(printf '%s' "${last_stable#v}" | cut -d. -f1)
+          minor=$(printf '%s' "${last_stable#v}" | cut -d. -f2)
+          tag="v${major}.$((minor + 1)).0-next.$(date -u +%Y%m%d)"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            tag="${tag}.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          TEST_OUTCOME: ${{ steps.test.outcome }}
+        run: |
+          set -euo pipefail
+          git tag "$TAG"
+          git push origin "$TAG"
+
+          {
+            echo "每周自动构建（开发版），构建自 \`dev\` 的 \`${GITHUB_SHA::7}\`。"
+            echo
+            echo "测试结果：\`${TEST_OUTCOME}\`"
+            if [ "$TEST_OUTCOME" != "success" ]; then
+              echo
+              echo "> 本周构建的测试没有通过，仅供尝鲜，不要用于正式工作。"
+            fi
+            echo
+            echo "安装："
+            echo
+            echo '```bash'
+            echo "git clone -b ${TAG} https://github.com/${GITHUB_REPOSITORY} ragtag-${TAG}"
+            echo "cd ragtag-${TAG} && npm install && npm start"
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+
+          gh release create "$TAG" \
+            --prerelease \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md"

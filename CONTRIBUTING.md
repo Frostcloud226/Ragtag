@@ -49,13 +49,28 @@ Even under the “merge everything” policy, these are not negotiable:
 
 ## Git
 
-The default branch is `main`.
+The default branch is `dev`. Every pull request targets `dev`, including one-line fixes.
 
 ```bash
+git switch dev
+git pull
 git switch -c your-change
 git add .
 git commit -m "your change"
 git push -u origin your-change
 ```
 
-Open a PR. If it is not malicious and not unrelated, expect it to be accepted.
+Open a PR against `dev`. If it is not malicious and not unrelated, expect it to be accepted.
+
+### What happens after your PR is merged
+
+Ragtag ships two channels from the same code line:
+
+- **`dev`** — your change lands here immediately. Every Friday a build is tagged
+  `vX.Y.0-next.YYYYMMDD` and published as a pre-release.
+- **`master`** — the release channel. It only ever fast-forwards to a weekly build
+  that has been sitting for at least 14 days without a P0/P1 report and passes the
+  release gate. Most changes reach `master` within two to six weeks.
+
+`master` never carries commits of its own, so there is nothing to backport and no
+branch to sync. See [RELEASING.md](RELEASING.md) for the exact rules.

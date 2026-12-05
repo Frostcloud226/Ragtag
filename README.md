@@ -30,6 +30,27 @@ Ragtag 是一个 **由 AI 从零编写、并由 AI 持续维护** 的实验性�
 - **流式输出**：文本与思考链实时渲染，工具调用与结果以卡片形式展示
 - **面板式设置**：`/config`、`/model`、`/help` 都使用全屏圆角面板
 
+## 版本与安装
+
+Ragtag 只有一条代码线 `dev`，但对外发两个通道。**正式版不是另一份代码**，而是通过了验证、在开发版里放熟了的某个提交。
+
+| 通道 | 引用 | 说明 |
+| --- | --- | --- |
+| 正式版 | `master` 分支、`v0.2.0` 这样的 tag | 经过验证，日常干活用这个 |
+| 开发版 | `dev` 分支、每周五自动构建 | 走在前头，可能坏，抢先体验用 |
+
+```bash
+# 正式版（推荐）
+git clone -b master https://github.com/Frostcloud226/Ragtag
+cd Ragtag && npm install && npm start
+
+# 开发版
+git clone https://github.com/Frostcloud226/Ragtag
+cd Ragtag && npm install && npm start
+```
+
+启动时横幅显示的版本号取自 `git describe`：`v0.2.0` 是正式版，`v0.2.0-12-g1a2b3c4` 表示正式版之后又有 12 个提交。报问题时把这行贴出来，就能定位到你实际跑的代码。
+
 ## 运行
 
 ```bash
