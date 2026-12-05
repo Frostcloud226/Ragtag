@@ -123,19 +123,78 @@ function lineCount(text) {
   return text.split('\n').length;
 }
 
+const MAX_DIFF_CELLS = 4_000_000;
+
+/** Longest common subsequence length over two line arrays. */
+function commonLines(a, b) {
+  if (a.length === 0 || b.length === 0) return 0;
+
+  // Very large rewrites: a full DP table would be too slow, so approximate with
+  // a line-count intersection. Counting is still far better than guessing.
+  if (a.length * b.length > MAX_DIFF_CELLS) {
+    const counts = new Map();
+    for (const line of a) counts.set(line, (counts.get(line) ?? 0) + 1);
+
+    let shared = 0;
+    for (const line of b) {
+      const remaining = counts.get(line) ?? 0;
+      if (remaining > 0) {
+        shared += 1;
+        counts.set(line, remaining - 1);
+      }
+    }
+
+    return shared;
+  }
+
+  let previous = new Uint32Array(b.length + 1);
+  let current = new Uint32Array(b.length + 1);
+
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      current[j] =
+        a[i - 1] === b[j - 1]
+          ? previous[j - 1] + 1
+          : Math.max(previous[j], current[j - 1]);
+    }
+
+    [previous, current] = [current, previous];
+    current.fill(0);
+  }
+
+  return previous[b.length];
+}
+
+/**
+ * Added/removed line counts between two file versions.
+ *
+ * Compares real line content, not line positions, so inserting a line in the
+ * middle of a file no longer flags every following line as changed.
+ */
 function diffStats(oldText, newText) {
   const before = oldText ? oldText.split('\n') : [];
   const after = newText ? newText.split('\n') : [];
-  let added = 0;
-  let removed = 0;
 
-  for (let index = 0; index < Math.max(before.length, after.length); index += 1) {
-    if (before[index] === after[index]) continue;
-    if (before[index] !== undefined) removed += 1;
-    if (after[index] !== undefined) added += 1;
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) {
+    start += 1;
   }
 
-  return { added, removed };
+  let endBefore = before.length;
+  let endAfter = after.length;
+  while (endBefore > start && endAfter > start && before[endBefore - 1] === after[endAfter - 1]) {
+    endBefore -= 1;
+    endAfter -= 1;
+  }
+
+  const removedLines = before.slice(start, endBefore);
+  const addedLines = after.slice(start, endAfter);
+  const shared = commonLines(removedLines, addedLines);
+
+  return {
+    added: addedLines.length - shared,
+    removed: removedLines.length - shared,
+  };
 }
 
 function result(ok, output, context, meta = {}) {

@@ -254,6 +254,8 @@ export default {
     },
     running: 'running…',
     linesChanged: ({ added, removed }) => `+${added} lines -${removed} lines`,
+    linesAdded: ({ count }) => `+${count} lines`,
+    linesRemoved: ({ count }) => `-${count} lines`,
     linesRead: ({ count }) => `${count} lines`,
     items: ({ count }) => `${count} items`,
     exitCode: ({ code }) => `Exit Code: ${code}`,

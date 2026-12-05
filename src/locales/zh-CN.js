@@ -248,6 +248,8 @@ export default {
     },
     running: '运行中…',
     linesChanged: ({ added, removed }) => `+${added} 行 -${removed} 行`,
+    linesAdded: ({ count }) => `+${count} 行`,
+    linesRemoved: ({ count }) => `-${count} 行`,
     linesRead: ({ count }) => `${count} 行`,
     items: ({ count }) => `${count} 项`,
     exitCode: ({ code }) => `Exit Code: ${code}`,

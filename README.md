@@ -39,6 +39,7 @@ Ragtag 是一个 **由 AI 从零编写、并由 AI 持续维护** 的实验性�
 - **模型列表**：从供应商 `GET /models` 拉取，也支持输入任意自定义模型 ID
 - **思考深度**：关闭 / 低 / 中 / 高；OpenAI 格式映射为 `reasoning_effort`，Anthropic 格式映射为 `thinking.budget_tokens`
 - **三种输出格式**：标准、扩展、详细
+- **Markdown 渲染**：回答里的标题、列表、引用、表格、链接和行内样式会渲染成终端样式，代码块保留缩进并单独着色；流式输出中途未闭合的代码块也能正确处理
 - **Agent 安全等级**：只读 / 工作区内 / 完全权限，工具集随等级收紧
 - **Agent 工具**：读取 / 写入 / 编辑文件、列出目录、运行终端命令（仅 Agent 模式；命令仅完全权限可用）
 - **对话持久化**：每个会话单独写入 `.ragtag/sessions/<id>.jsonl`，支持多会话历史、重启后恢复、随时切换
@@ -299,6 +300,7 @@ src/ai/providers.js            # 请求头、URL、思考预算、错误
 src/ai/tools.js                # 文件 / 终端工具实现
 src/ai/systemPrompt.js         # Agent system prompt
 src/output/format.js           # 三种输出格式的纯函数渲染
+src/output/markdown.js         # 助手回答的 Markdown 渲染（marked + marked-terminal，输出 transcript 行模型）
 src/onboarding/Onboarding.js   # 模式选择 / 目录信任引导
 src/settings/paths.js          # 全局 / 项目配置路径
 src/settings/globalConfig.js   # 全局配置、供应商、模型、输出格式、目录权限

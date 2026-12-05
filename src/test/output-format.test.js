@@ -78,6 +78,37 @@ test('tool titles and summaries match the compact output style', () => {
   );
 });
 
+test('file change summaries color additions green and deletions red', () => {
+  const lines = buildTranscriptLines(
+    [
+      {
+        role: 'assistant',
+        toolCalls: [
+          {
+            name: 'edit_file',
+            status: 'done',
+            arguments: { path: 'a.txt' },
+            result: { ok: true, meta: { added: 3, removed: 2 } },
+          },
+        ],
+      },
+    ],
+    { width: 80, mode: 'standard', t, now: 2000 },
+  );
+
+  const summaryLine = lines.find(line => line.text.includes('+3 lines'));
+  assert.ok(summaryLine);
+  assert.deepEqual(
+    summaryLine.segments.map(segment => [segment.text, segment.tone]),
+    [
+      ['⎿  ', 'muted'],
+      ['+3 lines', 'success'],
+      [' ', 'muted'],
+      ['-2 lines', 'danger'],
+    ],
+  );
+});
+
 test('standard output hides reasoning content and tool output', () => {
   const output = text(
     buildTranscriptLines(conversation, { width: 80, mode: 'standard', t, now: 2000 }),

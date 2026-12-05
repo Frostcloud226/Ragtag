@@ -69,6 +69,56 @@ test('write, read, edit and list tools operate inside the project root', async t
   assert.match(listed.output, /file src\/a\.txt/);
 });
 
+test('change stats follow real edits instead of line offsets', async t => {
+  const root = fixture(t);
+  const original = `${Array.from({ length: 50 }, (_, index) => `line ${index + 1}`).join('\n')}\n`;
+  writeFileSync(join(root, 'big.txt'), original);
+
+  const inserted = await executeTool(
+    'edit_file',
+    { path: 'big.txt', old_string: 'line 1\n', new_string: 'line 1\ninserted\n' },
+    { cwd: root },
+  );
+  assert.equal(inserted.ok, true);
+  assert.deepEqual(
+    { added: inserted.meta.added, removed: inserted.meta.removed },
+    { added: 1, removed: 0 },
+  );
+
+  const replaced = await executeTool(
+    'edit_file',
+    { path: 'big.txt', old_string: 'line 25', new_string: 'LINE TWENTY FIVE' },
+    { cwd: root },
+  );
+  assert.equal(replaced.ok, true);
+  assert.deepEqual(
+    { added: replaced.meta.added, removed: replaced.meta.removed },
+    { added: 1, removed: 1 },
+  );
+
+  const deleted = await executeTool(
+    'edit_file',
+    { path: 'big.txt', old_string: 'line 10\nline 11\n', new_string: 'line 10\n' },
+    { cwd: root },
+  );
+  assert.equal(deleted.ok, true);
+  assert.deepEqual(
+    { added: deleted.meta.added, removed: deleted.meta.removed },
+    { added: 0, removed: 1 },
+  );
+
+  const unchanged = await executeTool(
+    'write_file',
+    { path: 'big.txt', content: readFileSync(join(root, 'big.txt'), 'utf8') },
+    { cwd: root },
+  );
+  assert.equal(unchanged.ok, true);
+  assert.deepEqual(
+    { added: unchanged.meta.added, removed: unchanged.meta.removed },
+    { added: 0, removed: 0 },
+  );
+});
+
 test('file tools reject paths outside the project root', async t => {
   const root = fixture(t);
   const outside = await executeTool('read_file', { path: '../outside.txt' }, { cwd: root });

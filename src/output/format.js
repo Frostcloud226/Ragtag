@@ -1,5 +1,6 @@
 import stringWidth from 'string-width';
 import wrapAnsi from 'wrap-ansi';
+import { markdownLines } from './markdown.js';
 
 const ANSI_PATTERN =
   // eslint-disable-next-line no-control-regex
@@ -74,6 +75,22 @@ export function toolTitle(tool, t) {
     default:
       return label;
   }
+}
+
+/**
+ * Colored segments for file-change summaries: additions in green, deletions
+ * in red. Returns null when the tool is not a successful file write/edit.
+ */
+export function changeSegments(tool, t) {
+  if (tool.name !== 'write_file' && tool.name !== 'edit_file') return null;
+  if (!tool.result?.ok) return null;
+
+  const meta = tool.result.meta ?? {};
+  return [
+    { text: t('output.linesAdded', { count: meta.added ?? 0 }), tone: 'success' },
+    { text: ' ', tone: 'muted' },
+    { text: t('output.linesRemoved', { count: meta.removed ?? 0 }), tone: 'danger' },
+  ];
 }
 
 export function toolSummary(tool, t) {
@@ -228,7 +245,16 @@ export function buildTranscriptLines(
       }
 
       const summary = toolSummary(tool, t);
-      push(`⎿  ${summary}`, tool.status === 'error' || tool.result?.ok === false ? 'danger' : 'muted');
+      const failed = tool.status === 'error' || tool.result?.ok === false;
+      const segments = failed ? null : changeSegments(tool, t);
+
+      if (segments) {
+        const prefix = { text: '⎿  ', tone: 'muted' };
+        const parts = [prefix, ...segments];
+        push(parts.map(part => part.text).join(''), 'muted', { segments: parts });
+      } else {
+        push(`⎿  ${summary}`, failed ? 'danger' : 'muted');
+      }
 
       if (mode !== 'standard' && tool.status !== 'running') {
         const output = outputLines(tool);
@@ -278,7 +304,11 @@ export function buildTranscriptLines(
     }
 
     if (entry.content) {
-      pushWrapped(entry.content, { tone: 'default' });
+      // Markdown lines carry their own ANSI styling, so they are pushed as-is.
+      for (const line of markdownLines(entry.content, { width: contentWidth })) {
+        lines.push(line);
+      }
+
       pushBlank();
     }
 
