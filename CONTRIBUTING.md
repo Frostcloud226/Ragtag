@@ -35,7 +35,11 @@ Run the tests — this is mandatory, not a suggestion:
 ```bash
 npm install
 npm test
+npm run typecheck   # TypeScript 严格检查；新增代码必须是无错的 .ts
 ```
+
+`npm test` 与 `npm run typecheck` 都必须绿。涉及 `run_command` 的改动还要跑
+`npm run build:sandbox && npm run test:sandbox`（需要 Rust 工具链）。
 
 If `npm test` fails, fix it before you push. CI runs the same command for
 `dev` and `master` (see `.github/workflows/ci.yml`), and a red build blocks the
@@ -48,15 +52,18 @@ What we will close without review:
 - Code that fails `npm test` and is not fixed in the PR.
 - Stubs, dead scaffolding, `TODO`-only files, and commented-out code.
 - PRs with no description of what they change or how they were tested.
+- 源码已经全部是 TypeScript（`tsx` 直接运行，不产出构建文件）。新代码必须是 `.ts`，
+  类型检查用 `npm run typecheck`；测试也要写成 `.ts`。
 
-Keep the runtime data directories out of commits:
+Keep conversation data and developer state out of commits:
 
-- `.ragtag/` (new)
+- `~/.ragtag/projects/` — per-project sessions and active-session state (user home, never inside the repo)
+- `.ragtag/` — project config only; it may hold a shared model override and no conversations
 - `.openchat/` (legacy)
 - `node_modules/`
 - `.idea/`
 
-These are ignored by `.gitignore`.
+These paths are ignored by `.gitignore` where they can appear inside the repository.
 
 ## Security requirements
 
@@ -66,6 +73,8 @@ Even under the “merge everything” policy, these are not negotiable:
 - Never bypass the `readonly` / `workspace` / `full` permission model silently.
 - Never add hidden network calls, telemetry or remote code execution that the user did not ask for.
 - Destructive operations must remain explicit and within the user-chosen permission level.
+- `workspace` commands must stay shell-free (`execFile`, no `sh -c`), path-checked, run with a scrubbed environment, and wrapped by `crates/ragtag-sandbox` (Linux Landlock). Weakening `src/ai/commandGuard.ts` (for example re-enabling `sh -c`, `sudo`, `curl`, inline `node -e`, or passing `process.env` through) or dropping paths out of the sandbox rules is a security regression. The guarantees and residual risks are documented in [docs/command-security.md](docs/command-security.md).
+- The launcher has no third-party dependencies on purpose, so it can be built offline. Keep it that way, and add a test for every new path or access right you allow.
 
 ## Git
 

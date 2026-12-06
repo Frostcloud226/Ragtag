@@ -9,8 +9,12 @@
   },
   "scripts": {
     "start": "node index.js",
-    "dev": "node --watch index.js",
-    "test": "node --test src/test/*.test.js"
+    "dev": "tsx watch src/main.ts",
+    "test": "tsx --test src/test/*.test.ts",
+    "test:sandbox": "cargo test -p ragtag-sandbox",
+    "build:sandbox": "cargo build --release -p ragtag-sandbox",
+    "build": "npm run build:sandbox",
+    "typecheck": "tsc --noEmit"
   },
   "private": true,
   "engines": {
@@ -23,6 +27,12 @@
     "marked-terminal": "^8.0.1",
     "react": "^19.3.1",
     "string-width": "^8.3.0",
-    "wrap-ansi": "^10.0.2"
+    "wrap-ansi": "^10.0.2",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "typescript": "^7.0.2"
   }
 }

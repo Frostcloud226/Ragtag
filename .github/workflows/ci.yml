@@ -24,5 +24,18 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
+      - run: npm run typecheck
+      # The sandbox tests are skipped without the launcher, so build it first:
+      # CI must exercise the kernelside path, not the JavaScript fallback.
+      - run: npm run build:sandbox
       - run: npm test
+
+  sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p ragtag-sandbox --locked

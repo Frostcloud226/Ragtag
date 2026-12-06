@@ -28,6 +28,12 @@ jobs:
 
       - run: npm ci
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Build the sandbox before testing so the release gate exercises the
+      # kernel-level path instead of silently skipping it.
+      - run: npm run build:sandbox
+
       - name: Test
         id: test
         continue-on-error: true
